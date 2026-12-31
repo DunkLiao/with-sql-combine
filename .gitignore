@@ -1,0 +1,47 @@
+# ==== Python ====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.python-version
+
+# 測試與工具快取
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# 虛擬環境
+.venv/
+venv/
+env/
+ENV/
+
+# 套件打包
+*.egg-info/
+*.whl
+*.egg
+
+# ==== PyInstaller 打包產物 ====
+build/
+dist/
+
+# ==== 執行期設定（含個人的絕對路徑、視窗狀態，不應入庫） ====
+with_sql_python/config.json
+
+# ==== Office 暫存/鎖定檔 ====
+~$*
+
+# ==== 作業系統 ====
+.DS_Store
+Thumbs.db
+desktop.ini
+Desktop.ini
+
+# ==== 編輯器 / IDE ====
+.idea/
+.vscode/
+*.swp
+*.swo
+*~

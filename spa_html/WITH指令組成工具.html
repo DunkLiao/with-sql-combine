@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oracle WITH／CTE 指令組成工具 V2</title>
+<style>
+:root{--wine:#7a1f2b;--wine2:#5e1520;--wine-l:#f7ecee;--gold:#c9a24b;--gold-l:#fbf4e2;--ink:#222;--mut:#6b6b6b;--line:#e2dcd6;--bg:#faf8f6;--ok:#1d7a46;--bad:#c0262d;--warn:#a86a00;--r:8px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:14px;display:flex;flex-direction:column;min-height:100vh}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 12px}
+button:hover{border-color:var(--wine)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--wine);color:#fff;border-color:var(--wine)}
+button.primary:hover{background:var(--wine2)}
+button.danger{color:var(--bad);border-color:#e6b8ba}
+button.gold{background:var(--gold);border-color:var(--gold);color:#3a2a00}
+:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+input[type=text],input[type=number],select,textarea{border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:#fff}
+#top{background:linear-gradient(90deg,var(--wine),var(--wine2));color:#fff;display:flex;align-items:center;gap:14px;padding:8px 16px;flex-wrap:wrap}
+#top .brand{display:flex;align-items:baseline;gap:8px;font-size:16px}
+#top .brand small{color:var(--gold)}
+#top .proj{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#top select{min-width:180px;color:#222}
+#top button{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)}
+#top button:hover{background:rgba(255,255,255,.25)}
+.badge{margin-left:auto;background:rgba(0,0,0,.25);border-radius:12px;padding:2px 12px;font-size:12px}
+#app{flex:1;display:flex;min-height:0}
+#side{width:250px;flex:none;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:10px;gap:8px}
+.side-h{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:var(--wine)}
+#cteList{list-style:none;margin:0;padding:0;overflow:auto;flex:1}
+#cteList li{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:var(--r);padding:6px 8px;margin-bottom:6px;background:#fff;cursor:pointer}
+#cteList li.act{border-color:var(--wine);background:var(--wine-l)}
+#cteList li.off .nm{text-decoration:line-through;color:var(--mut)}
+#cteList li.dragover{border-style:dashed;border-color:var(--gold)}
+#cteList .meta{flex:1;min-width:0}
+#cteList .nm{font-weight:600;word-break:break-all}
+#cteList .sub{font-size:12px;color:var(--mut)}
+#cteList .mv{display:flex;flex-direction:column}
+#cteList .mv button{padding:0 5px;font-size:10px;line-height:14px}
+.err-dot{color:var(--bad);font-weight:700}
+main{flex:1;min-width:0;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:#fff;border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:var(--r);padding:6px 14px;min-width:120px}
+.stat b{display:block;font-size:18px;color:var(--wine)}
+.stat span{font-size:12px;color:var(--mut)}
+.stat.bad{border-left-color:var(--bad)}.stat.bad b{color:var(--bad)}
+#tabs{display:flex;gap:2px;border-bottom:2px solid var(--wine);flex-wrap:wrap}
+#tabs button{border:none;border-radius:6px 6px 0 0;background:#eee6e1;padding:6px 14px}
+#tabs button.act{background:var(--wine);color:#fff}
+#panes{flex:1;min-height:0}
+.pane{display:none}.pane.act{display:block}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:10px}
+.card h3{margin:0 0 8px;color:var(--wine);font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.hint{font-size:12px;color:var(--mut);margin-top:2px}
+.empty{text-align:center;padding:50px 10px;color:var(--mut)}
+.empty .btns{margin-top:12px;display:flex;gap:8px;justify-content:center}
+.tb{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.tb .sp{flex:1}
+.gscroll{position:relative;overflow:auto;height:calc(100vh - 330px);min-height:300px;background:#fff;border:1px solid var(--line);border-radius:var(--r)}
+.ghead{position:sticky;top:0;z-index:2;display:flex;height:34px;background:var(--wine);color:#fff;width:var(--w)}
+.ghead div{width:var(--cw);flex:none;padding:6px 8px;border-right:1px solid rgba(255,255,255,.2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+.ghead div.rn{width:84px}
+.ghead small{color:var(--gold);margin-left:4px}
+.gbody{position:relative;width:var(--w)}
+.grows{position:absolute;left:0;right:0}
+.gr{display:flex;height:28px;border-bottom:1px solid #f0ebe6}
+.gr.sel{background:var(--gold-l)}
+.gr .rn{width:84px;flex:none;display:flex;gap:4px;align-items:center;padding-left:6px;color:var(--mut);font-size:12px;border-right:1px solid var(--line)}
+.gr .c{width:var(--cw);flex:none;border:none;border-right:1px solid #f0ebe6;border-radius:0;height:28px;padding:0 8px;background:transparent}
+.gr .c.num{text-align:right}
+.gr .c:focus{background:#fffbe9;outline:2px solid var(--gold);outline-offset:-2px}
+.gr .c.bad{background:#fde8e9;color:var(--bad)}
+table.t{border-collapse:collapse;width:100%}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:middle}
+table.t th{background:var(--wine-l);color:var(--wine)}
+table.t td.num{text-align:right}
+.fe{color:var(--bad);font-size:12px}
+.fq{color:var(--mut);font-size:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.grid2 label{display:block;font-weight:600}
+.grid2 select,.grid2 input[type=number]{width:100%;margin-top:3px}
+pre#sqlOut{background:#1f1b1c;color:#f3e9d2;border-radius:var(--r);padding:12px;overflow:auto;max-height:calc(100vh - 430px);min-height:160px;white-space:pre;font:12.5px/1.5 Consolas,"Courier New","Microsoft JhengHei",monospace;margin:6px 0}
+.warnbox{background:var(--gold-l);border:1px solid var(--gold);border-radius:var(--r);padding:8px 12px;margin:6px 0;font-size:13px}
+.warnbox ul,.errbox ul{margin:4px 0 0 18px;padding:0}
+.errbox{background:#fdecec;border:1px solid #e6b8ba;color:#8d1b20;border-radius:var(--r);padding:8px 12px;margin:6px 0}
+#status{background:#fff;border-top:1px solid var(--line);padding:5px 14px;display:flex;gap:14px;align-items:center;font-size:12px;color:var(--mut);flex-wrap:wrap}
+#prog{display:none;align-items:center;gap:6px}
+#prog .bar{width:160px;height:8px;background:#eee;border-radius:4px;overflow:hidden}
+#prog .bar i{display:block;height:100%;width:0;background:var(--wine)}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:14px}
+.modal{background:#fff;border-radius:10px;width:min(560px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.modal.wide{width:min(980px,100%)}
+.mh{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--wine);color:#fff;border-radius:10px 10px 0 0}
+.mh .x{background:none;border:none;color:#fff;font-size:16px}
+.mb{padding:14px 16px;overflow:auto;flex:1}
+.mf{padding:10px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--line)}
+#toasts{position:fixed;right:16px;bottom:44px;display:flex;flex-direction:column;gap:6px;z-index:99}
+.toast{background:var(--wine);color:#fff;padding:8px 14px;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.3);max-width:380px}
+.toast.err{background:var(--bad)}.toast.ok{background:var(--ok)}
+.help h4{color:var(--wine);margin:14px 0 4px}
+.help li,.help p{line-height:1.7}
+.help code{background:#f1ebe5;padding:1px 5px;border-radius:4px}
+textarea.paste{width:100%;font-family:Consolas,"Microsoft JhengHei",monospace;font-size:12px}
+@media (max-width:820px){#side{width:100%;border-right:none;border-bottom:1px solid var(--line)}#app{flex-direction:column}}
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="brand"><span>🧩</span><b>Oracle WITH／CTE 指令組成工具</b><small>V2 · 離線單檔</small></div>
+  <div class="proj">
+    <select id="projSel" aria-label="專案"></select>
+    <button id="btnNewProj" type="button">＋新專案</button>
+    <button id="btnRenProj" type="button">改名</button>
+    <button id="btnDupProj" type="button">複製</button>
+    <button id="btnDelProj" type="button">刪除</button>
+  </div>
+  <div id="saveState" class="badge" aria-live="polite">尚未儲存</div>
+</header>
+<div id="app">
+  <aside id="side">
+    <div class="side-h">CTE 清單 <button id="btnAddCte" type="button">＋新增</button></div>
+    <ul id="cteList" aria-label="CTE 清單"></ul>
+    <button id="btnImport" class="primary" type="button">📥 匯入資料（Excel／CSV／貼上）</button>
+  </aside>
+  <main>
+    <section id="stats" class="stats" aria-label="專案總覽"></section>
+    <nav id="tabs" role="tablist"></nav>
+    <div id="panes">
+      <section id="pane-data" class="pane"></section>
+      <section id="pane-cols" class="pane"></section>
+      <section id="pane-opts" class="pane"></section>
+      <section id="pane-sql" class="pane"></section>
+      <section id="pane-check" class="pane"></section>
+      <section id="pane-manage" class="pane"></section>
+      <section id="pane-help" class="pane help"></section>
+    </div>
+  </main>
+</div>
+<footer id="status">
+  <span id="stCur"></span>
+  <span id="prog"><span id="progTxt"></span><span class="bar"><i id="progBar"></i></span><button id="btnCancel" type="button">取消</button></span>
+  <span style="margin-left:auto">資料僅存在本機瀏覽器（IndexedDB），不上傳任何伺服器</span>
+</footer>
+<div id="modalRoot"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+/* ================= 基本設定 ================= */
+const APP={name:'Oracle WITH／CTE 指令組成工具',db:'bot-with-cte-tool',dbVersion:1,schema:1,ver:'V2'};
+const LIM={file:60*1024*1024,unz:400*1024*1024,rows:200000,cols:100,sheets:60};
+const ROWH=28, CHUNK=2000;
+const RESERVED=new Set(('ACCESS ADD ALL ALTER AND ANY AS ASC AUDIT BETWEEN BY CHAR CHECK CLUSTER COLUMN COLUMN_VALUE COMMENT COMPRESS CONNECT CREATE CURRENT DATE DECIMAL DEFAULT DELETE DESC DISTINCT DROP ELSE EXCLUSIVE EXISTS FILE FLOAT FOR FROM GRANT GROUP HAVING IDENTIFIED IMMEDIATE IN INCREMENT INDEX INITIAL INSERT INTEGER INTERSECT INTO IS LEVEL LIKE LOCK LONG MAXEXTENTS MINUS MLSLABEL MODE MODIFY NESTED_TABLE_ID NOAUDIT NOCOMPRESS NOT NOWAIT NULL NUMBER OF OFFLINE ON ONLINE OPTION OR ORDER PCTFREE PRIOR PUBLIC RAW RENAME RESOURCE REVOKE ROW ROWID ROWNUM ROWS SELECT SESSION SET SHARE SIZE SMALLINT START SUCCESSFUL SYNONYM SYSDATE TABLE THEN TO TRIGGER UID UNION UNIQUE UPDATE USER VALIDATE VALUES VARCHAR VARCHAR2 VIEW WHENEVER WHERE WITH').split(' '));
+const DEFSET={sqlMode:'unionAll',identMaxBytes:30,identQuote:'safe',dbCharset:'utf8',textBlank:'emptyString',aliasAll:true,batch:0,testQuery:false,encoding:'utf-8',newline:'crlf',ext:'sql'};
+const MODE_NAME={unionAll:'UNION ALL（保留重複）',union:'UNION（去除重複）',jsonTable:'JSON_TABLE（大量資料）'};
+const QUOTE_NAME={safe:'安全（非英數名稱如中文、含空白或符號者，自動加雙引號）',minimal:'精簡（僅不合法者加雙引號；中文不加，與舊 VBA 相同）',always:'全部加雙引號'};
+
+/* ================= 工具 ================= */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+const fmtN=n=>Number(n).toLocaleString('en-US');
+const hhmmss=t=>new Date(t).toTimeString().slice(0,8);
+const sleep0=()=>new Promise(r=>setTimeout(r,0));
+function debounce(fn,ms){let t;const f=(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);};f.flush=()=>{clearTimeout(t);fn();};return f;}
+function u8len(s){let n=0;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c<0x80)n+=1;else if(c<0x800)n+=2;else if(c>=0xD800&&c<=0xDBFF){n+=4;i++;}else n+=3;}return n;}
+/* 依資料庫字元集計算識別字長度（UTF-8：中文 3 bytes；Big5：中文 2 bytes） */
+function nameBytes(s,S){let n=0;for(const ch of String(s)){const c=ch.codePointAt(0);if(c<0x80)n+=1;else if(S.dbCharset==='big5')n+=2;else n+=c<0x800?2:c<0x10000?3:4;}return n;}
+function toast(msg,type){const d=document.createElement('div');d.className='toast '+(type||'');d.textContent=msg;$('#toasts').appendChild(d);setTimeout(()=>d.remove(),type==='err'?6000:3200);}
+function modal({title,html,buttons=[],wide=false}){
+  const w=document.createElement('div');w.className='mask';
+  w.innerHTML=`<div class="modal${wide?' wide':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mh"><b>${esc(title)}</b><button class="x" type="button" aria-label="關閉">✕</button></div><div class="mb">${html||''}</div><div class="mf"></div></div>`;
+  $('#modalRoot').appendChild(w);
+  const onKey=e=>{if(e.key==='Escape'){close();}};
+  const close=()=>{document.removeEventListener('keydown',onKey);w.remove();};
+  document.addEventListener('keydown',onKey);
+  $('.x',w).onclick=close;
+  const mf=$('.mf',w);const bs=[];
+  buttons.forEach(b=>{const el=document.createElement('button');el.type='button';el.textContent=b.text;if(b.cls)el.className=b.cls;el.onclick=()=>b.onClick?b.onClick({close,el}):close();mf.appendChild(el);bs.push(el);});
+  return {el:w,body:$('.mb',w),close,btns:bs};
+}
+function confirmBox(msg,okText){return new Promise(res=>{const m=modal({title:'請確認',html:`<p style="white-space:pre-wrap">${esc(msg)}</p>`,buttons:[{text:'取消',onClick:({close})=>{close();res(false);}},{text:okText||'確定',cls:'primary',onClick:({close})=>{close();res(true);}}]});m.btns[1].focus();});}
+function promptBox(title,value){return new Promise(res=>{const m=modal({title,html:`<input type="text" id="pbIn" style="width:100%" value="${esc(value||'')}">`,buttons:[{text:'取消',onClick:({close})=>{close();res(null);}},{text:'確定',cls:'primary',onClick:({close})=>{const v=$('#pbIn',m.el).value.trim();close();res(v||null);}}]});const i=$('#pbIn',m.el);i.focus();i.select();i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)m.btns[1].click();};});}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true;}catch(e){const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(_){}ta.remove();return ok;}}
+function safeName(s){return String(s).replace(/[\\/:*?"<>|]+/g,'_');}
+
+/* ================= IndexedDB ================= */
+const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+const DB={db:null,
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open(APP.db,APP.dbVersion);
+    r.onupgradeneeded=()=>{const d=r.result;
+      if(!d.objectStoreNames.contains('projects'))d.createObjectStore('projects',{keyPath:'id'});
+      if(!d.objectStoreNames.contains('ctes')){const s=d.createObjectStore('ctes',{keyPath:'id'});s.createIndex('projectId','projectId');}
+      if(!d.objectStoreNames.contains('rows')){const s=d.createObjectStore('rows',{keyPath:'key'});s.createIndex('cteId','cteId');}
+      if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'k'});};
+    r.onsuccess=()=>{this.db=r.result;res();};r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'));});},
+  tx(stores,mode,fn){return new Promise((res,rej)=>{const t=this.db.transaction(stores,mode);let out;
+    t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('abort'));
+    Promise.resolve(fn(...stores.map(s=>t.objectStore(s)))).then(v=>{out=v;}).catch(e=>{try{t.abort();}catch(_){}rej(e);});});}
+};
+function delRowsOf(sr,cid){return new Promise((res,rej)=>{const r=sr.index('cteId').openKeyCursor(IDBKeyRange.only(cid));r.onsuccess=()=>{const c=r.result;if(c){sr.delete(c.primaryKey);c.continue();}else res();};r.onerror=()=>rej(r.error);});}
+
+/* ================= 狀態 ================= */
+let P=null;
+let PLIST=[];
+let SEL=null;
+let TAB='data';
+let SAVING=false,LASTSAVE=null,DIRTY=false;
+const cur=()=>P&&P.ctes.find(c=>c.id===SEL)||null;
+const enabledCtes=()=>P.ctes.filter(c=>c.enabled);
+function newCte(name,cols,rows){return {id:uid(),name,enabled:true,mode:'',columns:cols,rows:rows||[],_rowsDirty:true,_v:0};}
+function newProject(name){return {id:uid(),name,created:Date.now(),updated:Date.now(),settings:{...DEFSET},ctes:[],_sv:0};}
+function touch(cte,rowsChanged){if(cte){cte._v++;if(rowsChanged)cte._rowsDirty=true;}markDirty();scheduleRefresh();}
+function touchSettings(){P._sv++;P.ctes.forEach(c=>c._v++);markDirty();scheduleRefresh();}
+function markDirty(){DIRTY=true;$('#saveState').textContent='● 有未儲存變更';scheduleSave();}
+
+async function persist(){
+  if(!P||SAVING)return; if(!DIRTY)return; SAVING=true;DIRTY=false;
+  const p=P;p.updated=Date.now();
+  const snap=p.ctes.map(c=>{let ch=null;if(c._rowsDirty){c._rowsDirty=false;ch=[];for(let i=0;i<c.rows.length;i+=CHUNK)ch.push(c.rows.slice(i,i+CHUNK));if(!ch.length)ch.push([]);}return {c,ch};});
+  try{
+    await DB.tx(['projects','ctes','rows','meta'],'readwrite',async(sp,sc,sr,sm)=>{
+      sp.put({id:p.id,name:p.name,created:p.created,updated:p.updated,settings:p.settings});
+      const old=await req(sc.index('projectId').getAllKeys(p.id));const keep=new Set(p.ctes.map(c=>c.id));
+      for(const k of old){if(!keep.has(k)){sc.delete(k);await delRowsOf(sr,k);}}
+      snap.forEach(({c},i)=>sc.put({id:c.id,projectId:p.id,order:i,name:c.name,enabled:c.enabled,mode:c.mode||'',columns:c.columns}));
+      for(const {c,ch} of snap){if(ch){await delRowsOf(sr,c.id);ch.forEach((rows,n)=>sr.put({key:c.id+':'+String(n).padStart(6,'0'),cteId:c.id,n,rows}));}}
+      sm.put({k:'lastProject',v:p.id});
+    });
+    LASTSAVE=Date.now();$('#saveState').textContent='✔ 已儲存 '+hhmmss(LASTSAVE);
+    const e=PLIST.find(x=>x.id===p.id);if(e){e.name=p.name;e.updated=p.updated;}
+  }catch(err){
+    snap.forEach(({c,ch})=>{if(ch)c._rowsDirty=true;});DIRTY=true;
+    $('#saveState').textContent='⚠ 儲存失敗';toast('儲存失敗：'+(err&&err.message||err)+'（可能儲存空間不足，請匯出 JSON 備份）','err');
+  }finally{SAVING=false;if(DIRTY)scheduleSave();}
+}
+const scheduleSave=debounce(persist,900);
+async function loadProject(id){
+  const [pr,cs,chunks]=await DB.tx(['projects','ctes','rows'],'readonly',async(sp,sc,sr)=>{
+    const pr=await req(sp.get(id));const cs=await req(sc.index('projectId').getAll(id));
+    const chunks={};for(const c of cs){chunks[c.id]=await req(sr.index('cteId').getAll(c.id));}
+    return [pr,cs,chunks];});
+  if(!pr)throw new Error('找不到專案');
+  cs.sort((a,b)=>a.order-b.order);
+  const p={id:pr.id,name:pr.name,created:pr.created,updated:pr.updated,settings:{...DEFSET,...pr.settings},ctes:[],_sv:0};
+  for(const c of cs){const ch=(chunks[c.id]||[]).sort((a,b)=>a.n-b.n);const rows=[];ch.forEach(x=>{for(const r of x.rows)rows.push(r);});
+    p.ctes.push({id:c.id,name:c.name,enabled:c.enabled!==false,mode:c.mode||'',columns:c.columns,rows,_rowsDirty:false,_v:0});}
+  return p;
+}
+async function listProjects(){return DB.tx(['projects'],'readonly',async sp=>{const a=await req(sp.getAll());return a.map(x=>({id:x.id,name:x.name,updated:x.updated})).sort((a,b)=>b.updated-a.updated);});}
+async function deleteProjectDb(id){await DB.tx(['projects','ctes','rows'],'readwrite',async(sp,sc,sr)=>{sp.delete(id);const ks=await req(sc.index('projectId').getAllKeys(id));for(const k of ks){sc.delete(k);await delRowsOf(sr,k);}});}
+
+/* ================= Oracle 規則（純函式） ================= */
+/* 名稱檢查：回傳 {err}（不可用）或 {quote:true/false}（輸出時是否要加雙引號） */
+function identCheck(n,S){
+  if(!n)return {err:'名稱不可空白'};
+  if(/["\u0000-\u001f\u007f]/.test(n))return {err:'名稱不可含雙引號、換行或控制字元'};
+  const max=S.identMaxBytes,b=nameBytes(n,S);
+  if(b>max)return {err:`超過 ${max} bytes（以 ${S.dbCharset==='big5'?'Big5，中文字 2':'UTF-8，中文字 3'} bytes 計為 ${b}）。可縮短名稱，或在「生成選項」調整長度上限／字元集`};
+  const mode=S.identQuote;
+  if(mode==='always')return {quote:true};
+  const ascii=/^[A-Za-z][A-Za-z0-9_$#]*$/.test(n),uni=/^[\p{L}][\p{L}\p{N}_$#]*$/u.test(n);
+  const legal=(mode==='minimal'?uni:ascii)&&!RESERVED.has(n.toUpperCase());
+  return {quote:!legal};
+}
+const identErr=(n,S)=>identCheck(n,S).err||'';
+function idq(n,S){const c=identCheck(n,S);return c.quote?'"'+n+'"':n;}
+function canonNum(t){
+  const m=/^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(t);if(!m)return null;
+  let sg=m[1],ip=m[2],fp=m[3]==null?'':m[3],ex=m[4];
+  if(ip===''&&fp==='')return null;
+  ip=ip.replace(/^0+(?=\d)/,'');if(ip==='')ip='0';
+  let o=(sg==='-'?'-':'')+ip+(fp!==''?'.'+fp:'');
+  if(ex!==undefined)o+='e'+ex.replace(/^\+/,'');
+  return o;
+}
+function isBlank(v){return v==null||v==='';}
+function textLit(v,blank){
+  if(isBlank(v))return blank==='null'?'NULL':"''";
+  const parts=[];let buf='';
+  for(const ch of String(v)){const c=ch.codePointAt(0);
+    if(c<32||c===127){if(buf){parts.push("'"+buf.replace(/'/g,"''")+"'");buf='';}parts.push('CHR('+c+')');}
+    else buf+=ch;}
+  if(buf)parts.push("'"+buf.replace(/'/g,"''")+"'");
+  return parts.join(' || ');
+}
+function cellErr(col,v){
+  if(isBlank(v))return '';
+  const s=String(v);
+  if(col.type==='NUMBER'){return canonNum(s.trim())===null?'不是合法數值（僅接受 123、-1.5、.5、1e-3）':'';}
+  if(s.indexOf('\u0000')>=0)return '含 NUL 字元，無法產生 SQL';
+  if(s.length>1000&&u8len(s)>4000)return '文字超過 4000 bytes（Oracle 字串上限）';
+  return '';
+}
+function modeOf(c){return c.mode||P.settings.sqlMode;}
+function batchInfo(cte){const S=P.settings,n=cte.rows.length;if(modeOf(cte)==='jsonTable'||!(S.batch>0)||n<=S.batch)return null;const parts=Math.ceil(n/S.batch);return {parts,w:Math.max(3,String(parts).length)};}
+function validateCte(cte){
+  const key=cte._v+':'+P._sv;if(cte._vc&&cte._vc.key===key)return cte._vc;
+  const S=P.settings,res={key,structural:[],cells:[],cellTotal:0,warnings:[]};
+  let e=identErr(cte.name,S);
+  if(e)res.structural.push('CTE 名稱：'+e);
+  else if(P.ctes.some(o=>o!==cte&&o.enabled&&o.name===cte.name))res.structural.push('CTE 名稱與其他啟用中的 CTE 重複');
+  if(!cte.columns.length)res.structural.push('至少需要一個欄位');
+  const seen=new Set(),quoted=[];
+  cte.columns.forEach((c,i)=>{const ck=identCheck(c.name,S);if(ck.err)res.structural.push(`第 ${i+1} 欄名稱「${c.name}」：${ck.err}`);else{if(seen.has(c.name))res.structural.push(`欄位名稱重複：${c.name}`);if(ck.quote)quoted.push(c.name);}seen.add(c.name);});
+  if(!cte.rows.length)res.structural.push('沒有資料列');
+  const bi=batchInfo(cte);
+  if(bi){const nm=cte.name+'_P'+'0'.repeat(bi.w);if(nameBytes(nm,S)>S.identMaxBytes)res.structural.push(`分批子 CTE 名稱（${nm}）超過 ${S.identMaxBytes} bytes，請縮短 CTE 名稱`);}
+  if(identCheck(cte.name,S).quote)quoted.unshift(cte.name+'（CTE）');
+  if(quoted.length)res.warnings.push(`下列名稱在 SQL 中會加雙引號輸出：${quoted.slice(0,8).join('、')}${quoted.length>8?' 等 '+quoted.length+' 個':''}。名稱已統一轉大寫，後續查詢可寫成 "名稱"（加雙引號）；純中文名稱不加引號也能對應。`);
+  const cols=cte.columns,nc=cols.length;let amp=0;
+  for(let r=0;r<cte.rows.length;r++){const row=cte.rows[r];
+    for(let c=0;c<nc;c++){const v=row[c];if(v==null||v==='')continue;
+      const er=cellErr(cols[c],v);if(er){res.cellTotal++;if(res.cells.length<1000)res.cells.push({r,c,msg:er});}
+      else if(cols[c].type==='TEXT'&&amp<1&&String(v).indexOf('&')>=0)amp++;}}
+  if(amp)res.warnings.push('資料含「&」字元：在 SQL Developer／SQL*Plus 執行前請先下 SET DEFINE OFF，否則會被當成替代變數提示。');
+  if(cte.rows.length>1&&cte.rows.length<=300000){const s=new Set();let d=0;for(const row of cte.rows){const k=cols.map((_,i)=>row[i]==null?'':row[i]).join('\u0001');if(s.has(k))d++;else s.add(k);}
+    if(d){res.warnings.push(modeOf(cte)==='union'?`有 ${fmtN(d)} 列完全重複，UNION 模式會將其去除。`:`有 ${fmtN(d)} 列完全重複，將依設定保留。`);}}
+  if(modeOf(cte)!=='jsonTable'&&!bi&&cte.rows.length>1000)res.warnings.push(`共 ${fmtN(cte.rows.length)} 列，UNION 分支很多；若 Oracle 解析失敗，請改用 JSON_TABLE 模式或設定分批。`);
+  if(modeOf(cte)==='jsonTable')res.warnings.push('JSON_TABLE 模式需 Oracle 12.1.0.2 以上；請先在目標資料庫以少量資料測試。');
+  cte._vc=res;return res;
+}
+function errCount(cte){const v=validateCte(cte);return v.structural.length+v.cellTotal;}
+function collectErrors(ctes){const items=[];let total=0;
+  for(const c of ctes){const v=validateCte(c);v.structural.forEach(m=>{items.push({cte:c,r:-1,c:-1,msg:m});total++;});v.cells.forEach(x=>items.push({cte:c,r:x.r,c:x.c,msg:x.msg}));total+=v.cellTotal;}
+  return {items,total};}
+
+/* ---------- SQL 生成 ---------- */
+class Out{constructor(){this.parts=[];this.buf=[];this.n=0;this.len=0;}
+  push(s){this.buf.push(s);this.len+=s.length;if(++this.n>=4000)this.flush();}
+  flush(){if(this.buf.length){this.parts.push(this.buf.join(''));this.buf=[];this.n=0;}}}
+class Ctx{constructor(o){this.t=performance.now();this.cancel=false;this.onP=o.onProgress||null;this.done=0;this.total=Math.max(1,o.total||1);this.label='';}
+  async tick(){this.done++;if(performance.now()-this.t>30){if(this.onP)this.onP(Math.min(99,Math.round(this.done/this.total*100)),this.label);await sleep0();this.t=performance.now();if(this.cancel)throw new Error('CANCELLED');}}}
+function selectRow(cols,row,S,alias,qn){
+  const p=[];
+  for(let j=0;j<cols.length;j++){const c=cols[j],v=row[j];let e;
+    if(c.type==='NUMBER'){const t=isBlank(v)?'':String(v).trim();e=t===''?'NULL':canonNum(t);}
+    else e=textLit(v,S.textBlank);
+    p.push(alias?e+' AS '+(qn?qn[j]:c.name):e);}
+  return 'SELECT '+p.join(', ')+' FROM DUAL';
+}
+function jsonCell(c,v,S){
+  if(c.type==='NUMBER'){const t=isBlank(v)?'':String(v).trim();return t===''?'null':canonNum(t);}
+  if(isBlank(v))return S.textBlank==='null'?'null':'""';
+  return JSON.stringify(String(v));
+}
+function cutIdx(s,max){let b=0,i=0;for(;i<s.length;i++){const c=s.charCodeAt(i);let add=c<0x80?(c===39?2:1):c<0x800?2:(c>=0xD800&&c<=0xDBFF)?4:3;if(b+add>max)break;b+=add;if(add===4&&c>=0xD800&&c<=0xDBFF)i++;}
+  if(i<=0)i=1;if(i<s.length){const c=s.charCodeAt(i-1);if(c>=0xD800&&c<=0xDBFF)i--;}return i;}
+async function genJson(out,cte,S,name,rows,ctx,qn){
+  const cols=cte.columns;let pieces=0,buf='[',first=true;
+  out.push(name+' AS (\nSELECT * FROM JSON_TABLE(\n');
+  const emit=s=>{out.push((pieces++?' ||\n':'')+"TO_CLOB('"+s.replace(/'/g,"''")+"')");};
+  for(let r=0;r<rows.length;r++){const row=rows[r];const js=[];for(let j=0;j<cols.length;j++)js.push(jsonCell(cols[j],row[j],S));
+    buf+=(first?'':',')+'['+js.join(',')+']';first=false;
+    while(buf.length>=3900){const k=cutIdx(buf,3900);emit(buf.slice(0,k));buf=buf.slice(k);}
+    await ctx.tick();}
+  buf+=']';
+  while(buf.length>0){const k=cutIdx(buf,3900);emit(buf.slice(0,k));buf=buf.slice(k);}
+  out.push(",\n'$[*]' COLUMNS (\n"+cols.map((c,j)=>'  '+qn[j]+(c.type==='NUMBER'?' NUMBER':' VARCHAR2(4000)')+" PATH '$["+j+"]'").join(',\n')+'\n)\n)\n)');
+}
+async function genSql(ctes,S,o){
+  o=o||{};const out=new Out(),warn=[];let rowsTotal=0;
+  const maxRows=o.maxRows||0;
+  const total=ctes.reduce((a,c)=>a+(maxRows?Math.min(maxRows,c.rows.length):c.rows.length),0);
+  const ctx=o.ctx||new Ctx({onProgress:o.onProgress,total});
+  out.push('WITH ');let firstDef=true;
+  for(const cte of ctes){
+    const mode=cte.mode||S.sqlMode;const all=cte.rows;const rows=maxRows&&all.length>maxRows?all.slice(0,maxRows):all;
+    if(rows.length<all.length)warn.push(`預覽僅含 ${cte.name} 的前 ${fmtN(rows.length)} 列（完整內容請複製或下載）`);
+    rowsTotal+=rows.length;ctx.label=cte.name;
+    const op=mode==='union'?'UNION':'UNION ALL';
+    const qn=cte.columns.map(c=>idq(c.name,S)),cq=idq(cte.name,S);
+    const bi=mode==='jsonTable'?null:(S.batch>0&&rows.length>S.batch?{parts:Math.ceil(rows.length/S.batch),w:Math.max(3,String(Math.ceil(rows.length/S.batch)).length)}:null);
+    const defs=[];
+    if(mode==='jsonTable')defs.push({name:cq,kind:'json'});
+    else if(bi){const names=[];for(let i=0;i<bi.parts;i++){const nm=idq(cte.name+'_P'+String(i+1).padStart(bi.w,'0'),S);names.push(nm);defs.push({name:nm,kind:'rows',from:i*S.batch,to:Math.min(rows.length,(i+1)*S.batch)});}
+      defs.push({name:cq,kind:'combine',names});warn.push(`${cte.name} 已分批為 ${bi.parts} 個子 CTE（${names[0]}…），並以同名 CTE 合併，下游查詢仍可直接引用 ${cte.name}。`);}
+    else defs.push({name:cq,kind:'rows',from:0,to:rows.length});
+    for(const d of defs){
+      if(!firstDef)out.push(',\n');firstDef=false;
+      if(d.kind==='json')await genJson(out,cte,S,d.name,rows,ctx,qn);
+      else if(d.kind==='combine'){out.push(d.name+' AS (\n'+d.names.map(n=>'SELECT * FROM '+n).join('\n'+op+'\n')+'\n)');}
+      else{out.push(d.name+' AS (\n');
+        for(let r=d.from;r<d.to;r++){if(r>d.from)out.push('\n'+op+'\n');out.push(selectRow(cte.columns,rows[r],S,S.aliasAll||r===d.from,qn));await ctx.tick();}
+        out.push('\n)');}
+    }
+  }
+  if(o.testName)out.push('\nSELECT * FROM '+idq(o.testName,S)+';');
+  out.flush();
+  return {parts:out.parts,len:out.len,rows:rowsTotal,warnings:warn};
+}
+function firstLines(parts,n){let s='',c=0;for(const p of parts){s+=p;c=(s.match(/\n/g)||[]).length;if(c>=n)break;}const a=s.split('\n');return a.length>n?a.slice(0,n).join('\n')+'\n…（預覽僅顯示前 '+n+' 行）':s;}
+
+/* ---------- 編碼 / ZIP ---------- */
+let B5=null;
+function buildB5(){if(B5)return B5;const dec=new TextDecoder('big5');B5=new Map();const buf=new Uint8Array(2);
+  for(let a=0x81;a<=0xFE;a++)for(let b=0x40;b<=0xFE;b++){if(b>0x7E&&b<0xA1)continue;buf[0]=a;buf[1]=b;const s=dec.decode(buf);if(s&&s!=='\ufffd'&&[...s].length===1&&!B5.has(s))B5.set(s,[a,b]);}
+  return B5;}
+function encodeText(str,enc){
+  if(enc==='big5'){const m=buildB5();const out=[];const bad=new Set();
+    for(const ch of str){const c=ch.codePointAt(0);if(c<0x80){out.push(c);continue;}const v=m.get(ch);if(v){out.push(v[0],v[1]);}else bad.add(ch);}
+    return {bytes:new Uint8Array(out),bad:[...bad]};}
+  return {bytes:new TextEncoder().encode(str),bad:[]};
+}
+async function partsToBlob(parts,S){
+  const enc=S.encoding;const crlf=S.newline==='crlf';const bl=[];let bad=new Set();
+  if(enc==='utf-8-bom')bl.push(new Uint8Array([0xEF,0xBB,0xBF]));
+  for(const p of parts){const s=crlf?p.replace(/\n/g,'\r\n'):p;const r=encodeText(s,enc==='big5'?'big5':'utf-8');r.bad.forEach(x=>bad.add(x));bl.push(r.bytes);}
+  if(bad.size)return {blob:null,bad:[...bad]};
+  return {blob:new Blob(bl,{type:'text/plain'}),bad:[]};
+}
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRCT[(c^u8[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+async function makeZip(files){
+  const enc=new TextEncoder();const chunks=[];const cds=[];let off=0;const d=new Date();
+  const dt=((d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate())&0xFFFF,tm=(d.getHours()<<11|d.getMinutes()<<5|(d.getSeconds()>>1))&0xFFFF;
+  for(const f of files){const nm=enc.encode(f.name);const data=f.data instanceof Uint8Array?f.data:new Uint8Array(await f.data.arrayBuffer());const crc=crc32(data);
+    const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,0,true);lh.setUint16(10,tm,true);lh.setUint16(12,dt,true);lh.setUint32(14,crc,true);lh.setUint32(18,data.length,true);lh.setUint32(22,data.length,true);lh.setUint16(26,nm.length,true);lh.setUint16(28,0,true);
+    chunks.push(lh.buffer,nm,data);
+    const cd=new DataView(new ArrayBuffer(46));cd.setUint32(0,0x02014b50,true);cd.setUint16(4,20,true);cd.setUint16(6,20,true);cd.setUint16(8,0x0800,true);cd.setUint16(10,0,true);cd.setUint16(12,tm,true);cd.setUint16(14,dt,true);cd.setUint32(16,crc,true);cd.setUint32(20,data.length,true);cd.setUint32(24,data.length,true);cd.setUint16(28,nm.length,true);cd.setUint32(42,off,true);
+    cds.push(cd.buffer,nm);off+=30+nm.length+data.length;}
+  let cdLen=0;cds.forEach(x=>cdLen+=x.byteLength);
+  const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdLen,true);e.setUint32(16,off,true);
+  return new Blob([...chunks,...cds,e.buffer],{type:'application/zip'});
+}
+
+/* ---------- 讀取 XLSX（原生 DecompressionStream） ---------- */
+async function inflateRaw(u8){const ds=new DecompressionStream('deflate-raw');const s=new Blob([u8]).stream().pipeThrough(ds);return new Uint8Array(await new Response(s).arrayBuffer());}
+async function readZip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf);let e=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65557);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}
+  if(e<0)throw new Error('不是有效的 ZIP／XLSX 檔案');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);if(n===0xFFFF||p===0xFFFFFFFF)throw new Error('不支援 ZIP64 檔案');
+  const ents={};const td=new TextDecoder();
+  for(let i=0;i<n;i++){if(dv.getUint32(p,true)!==0x02014b50)throw new Error('ZIP 目錄損毀');
+    const method=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),us=dv.getUint32(p+24,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lho=dv.getUint32(p+42,true);
+    ents[td.decode(u8.subarray(p+46,p+46+nl))]={method,cs,us,lho};p+=46+nl+el+cl;}
+  let budget=LIM.unz;
+  return {has:n=>!!ents[n],names:()=>Object.keys(ents),async read(name){const x=ents[name];if(!x)return null;budget-=x.us;if(budget<0)throw new Error('解壓縮後內容過大，已拒絕（疑似壓縮炸彈）');
+    const nl=dv.getUint16(x.lho+26,true),el=dv.getUint16(x.lho+28,true),st=x.lho+30+nl+el;const d=u8.subarray(st,st+x.cs);
+    return x.method===0?d:x.method===8?await inflateRaw(d):(()=>{throw new Error('不支援的壓縮方式');})();}};
+}
+const NS_R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const xmlDoc=u8=>{const d=new DOMParser().parseFromString(new TextDecoder().decode(u8),'application/xml');if(d.getElementsByTagName('parsererror').length)throw new Error('XML 解析失敗（檔案可能損毀）');return d;};
+const tags=(n,t)=>n.getElementsByTagNameNS('*',t);
+function colIdx(ref){const m=/^([A-Z]+)/.exec(ref);let n=0;for(const ch of m[1])n=n*26+ch.charCodeAt(0)-64;return n-1;}
+function serialToStr(s,d1904){const days=Math.floor(s);let ms=Math.round((s-days)*86400000);const base=d1904?Date.UTC(1904,0,1):Date.UTC(1899,11,30);const dt=new Date(base+days*86400000+ms);
+  const p=n=>String(n).padStart(2,'0');const ds=`${dt.getUTCFullYear()}-${p(dt.getUTCMonth()+1)}-${p(dt.getUTCDate())}`;return ms===0?ds:`${ds} ${p(dt.getUTCHours())}:${p(dt.getUTCMinutes())}:${p(dt.getUTCSeconds())}`;}
+async function readXlsx(buf){
+  const z=await readZip(buf);const warns=[];
+  if(!z.has('xl/workbook.xml'))throw new Error('找不到 xl/workbook.xml，不是有效的 Excel 活頁簿');
+  const wbX=xmlDoc(await z.read('xl/workbook.xml'));
+  const d1904=(()=>{const p=tags(wbX,'workbookPr')[0];return p&&(p.getAttribute('date1904')==='1'||p.getAttribute('date1904')==='true');})();
+  const rels={};if(z.has('xl/_rels/workbook.xml.rels')){const rx=xmlDoc(await z.read('xl/_rels/workbook.xml.rels'));[...tags(rx,'Relationship')].forEach(r=>{rels[r.getAttribute('Id')]=r.getAttribute('Target');});}
+  const shared=[];if(z.has('xl/sharedStrings.xml')){const sx=xmlDoc(await z.read('xl/sharedStrings.xml'));[...tags(sx,'si')].forEach(si=>{let t='';[...tags(si,'t')].forEach(x=>{let p=x.parentNode,skip=false;while(p&&p!==si){if(p.localName==='rPh'){skip=true;break;}p=p.parentNode;}if(!skip)t+=x.textContent;});shared.push(t);});}
+  const xfDate=[];if(z.has('xl/styles.xml')){const st=xmlDoc(await z.read('xl/styles.xml'));const cf={};[...tags(st,'numFmt')].forEach(n=>cf[n.getAttribute('numFmtId')]=n.getAttribute('formatCode')||'');
+    const isD=id=>{id=+id;if((id>=14&&id<=22)||(id>=27&&id<=36)||(id>=45&&id<=47)||(id>=50&&id<=58))return true;const c=cf[id];if(!c)return false;const s=c.replace(/"[^"]*"/g,'').replace(/\[[^\]]*\]/g,'').replace(/\\./g,'');return /[ymdhs]/i.test(s)&&!/^general$/i.test(s);};
+    const cx=tags(st,'cellXfs')[0];if(cx)[...cx.children].forEach(x=>xfDate.push(isD(x.getAttribute('numFmtId')||0)));}
+  const sheetEls=[...tags(wbX,'sheet')];if(sheetEls.length>LIM.sheets)throw new Error('工作表數量超過上限 '+LIM.sheets);
+  const sheets=[];
+  for(const se of sheetEls){const name=se.getAttribute('name');const rid=se.getAttributeNS(NS_R,'id')||se.getAttribute('r:id');let tg=rels[rid];if(!tg)continue;tg=tg.startsWith('/')?tg.slice(1):'xl/'+tg;
+    const raw=await z.read(tg);if(!raw){warns.push(`工作表「${name}」讀取失敗`);continue;}
+    const sx=xmlDoc(raw);const rows=[];let maxc=0,errc=0,fnov=0;
+    for(const re of tags(sx,'row')){const ri=(+re.getAttribute('r')||rows.length+1)-1;if(ri>=LIM.rows+5){warns.push(`工作表「${name}」超過 ${fmtN(LIM.rows)} 列，後續已略過`);break;}
+      const arr=[];let ci=0;
+      for(const ce of tags(re,'c')){const ref=ce.getAttribute('r');const j=ref?colIdx(ref):ci;ci=j+1;if(j>=LIM.cols+50)continue;
+        const t=ce.getAttribute('t');const ve=[...ce.children].find(x=>x.localName==='v');const v=ve?ve.textContent:null;let out='';
+        if(t==='s')out=shared[+v]==null?'':shared[+v];
+        else if(t==='inlineStr'){out='';[...tags(ce,'t')].forEach(x=>out+=x.textContent);}
+        else if(t==='str')out=v||'';
+        else if(t==='b')out=v==='1'?'TRUE':'FALSE';
+        else if(t==='e'){out='';errc++;}
+        else if(v!=null){const si=+(ce.getAttribute('s')||0);if(xfDate[si]&&isFinite(+v))out=serialToStr(+v,d1904);else out=v;}
+        else if([...ce.children].some(x=>x.localName==='f'))fnov++;
+        arr[j]=out;}
+      for(let k=0;k<arr.length;k++)if(arr[k]===undefined)arr[k]='';
+      while(arr.length&&arr[arr.length-1]==='')arr.pop();
+      if(arr.length>maxc)maxc=arr.length;rows[ri]=arr;}
+    for(let k=0;k<rows.length;k++)if(!rows[k])rows[k]=[];
+    while(rows.length&&rows[rows.length-1].length===0)rows.pop();
+    if(errc)warns.push(`工作表「${name}」有 ${errc} 個錯誤值儲存格，已視為空白`);
+    if(fnov)warns.push(`工作表「${name}」有 ${fnov} 個公式儲存格沒有快取值，已視為空白`);
+    sheets.push({name,rows,cols:maxc});}
+  return {sheets,warns};
+}
+function parseDelimited(text,delim){
+  if(text.charCodeAt(0)===0xFEFF)text=text.slice(1);
+  const rows=[];let row=[],f='',q=false,i=0;const n=text.length;
+  while(i<n){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i+=2;continue;}q=false;i++;continue;}f+=ch;i++;continue;}
+    if(ch==='"'&&f===''){q=true;i++;continue;}
+    if(ch===delim){row.push(f);f='';i++;continue;}
+    if(ch==='\r'){if(text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';i++;continue;}
+    if(ch==='\n'){row.push(f);rows.push(row);row=[];f='';i++;continue;}
+    f+=ch;i++;}
+  if(f!==''||row.length)row.push(f),rows.push(row);
+  while(rows.length&&rows[rows.length-1].every(x=>x===''))rows.pop();
+  return rows;
+}
+/* 標題（欄位名稱）正規化：移除零寬字元、換行／全形空白折成單一空白、去頭尾空白、轉大寫 */
+function normHeader(v){return String(v==null?'':v).replace(/[\u200b\u200c\u200d\ufeff]/g,'').replace(/[\s\u00a0\u3000]+/g,' ').trim().toUpperCase();}
+function sanitizeIdent(s){let t=String(s||'').trim().toUpperCase().replace(/[^\p{L}\p{N}_$#]+/gu,'_').replace(/^_+|_+$/g,'');if(!t)t='NEW_CTE';if(!/^\p{L}/u.test(t))t='T_'+t;return t;}
+function uniqName(base,existing){let n=base,k=2;while(existing.has(n)){n=base+'_'+k++;}return n;}
+
+/* ================= 匯入 ================= */
+function detectConfig(sheets){
+  const sp=sheets.find(s=>s.name==='WithTable_參數'),sc=sheets.find(s=>s.name==='表格設定');
+  if(!(sp&&sc))return null;
+  const cfg={};sc.rows.forEach((r,i)=>{if(i===0&&String(r[0]||'').trim()==='資料表名稱')return;const t=String(r[0]||'').trim(),f=normHeader(r[1]),ty=String(r[2]||'').trim().toUpperCase();if(!t||!f)return;if(ty==='TEXT'||ty==='NUMBER')(cfg[t]=cfg[t]||[]).push({name:f,type:ty});});
+  const ds=[],used=new Set(['WithTable_參數','表格設定']);
+  sp.rows.forEach((r,i)=>{if(i===0&&String(r[0]||'').trim()==='資料表名稱')return;const t=String(r[0]||'').trim(),sn=String(r[1]||'').trim();if(!t||!sn)return;
+    const sh=sheets.find(s=>s.name===sn);const note=[];if(!sh)note.push(`找不到工作表「${sn}」`);if(!cfg[t])note.push('表格設定中沒有此資料表的欄位');
+    if(sh&&cfg[t]){used.add(sn);ds.push({label:`${sn}（依參數表）`,raw:sh.rows,cfgCols:cfg[t],name:t,sel:true,pre:note});}
+    else ds.push({label:sn||t,raw:[],cfgCols:null,name:t,sel:false,pre:note,disabled:true});});
+  sheets.forEach(s=>{if(!used.has(s.name))ds.push({label:s.name,raw:s.rows,cfgCols:null,name:sanitizeIdent(s.name),sel:false,pre:[]});});
+  return ds;
+}
+function dedupeNames(cols,notes){
+  const seen=new Set(),ren=[];
+  cols.forEach(c=>{let n=c.name,k=2;if(seen.has(n)){while(seen.has(c.name+'_'+k))k++;n=c.name+'_'+k;ren.push(c.name+'→'+n);c.name=n;}seen.add(n);});
+  if(ren.length)notes.push('重複的欄位名稱已自動改名：'+ren.slice(0,6).join('、')+(ren.length>6?' …':''));
+}
+function buildCte(ds,o){
+  const notes=[...(ds.pre||[])];let raw=ds.raw||[];let cols,rows;
+  const hdr=o.hdr==='auto'?(ds.cfgCols?'data':'header'):o.hdr;
+  if(ds.cfgCols){cols=ds.cfgCols.map(c=>({...c}));rows=hdr==='header'?raw.slice(1):raw;
+    const mc=raw.reduce((a,r)=>Math.max(a,r.length),0);if(raw.length&&mc<cols.length)notes.push(`資料僅 ${mc} 欄，少於設定的 ${cols.length} 欄，缺少者補空白`);
+    if(hdr==='data')notes.push('依舊版行為：首列視為資料');dedupeNames(cols,notes);}
+  else{const nc=raw.reduce((a,r)=>Math.max(a,r.length),0);
+    if(hdr==='header'&&raw.length){cols=[];const blanks=[];for(let j=0;j<nc;j++){let n=normHeader(raw[0][j]);if(!n){n='COL'+(j+1);blanks.push(n);}cols.push({name:n,type:'TEXT'});}
+      if(blanks.length)notes.push('標題空白的欄位自動命名為 '+blanks.join('、')+'（可於「欄位設定」改名）');
+      dedupeNames(cols,notes);rows=raw.slice(1);}
+    else{cols=[];for(let j=0;j<nc;j++)cols.push({name:'COL'+(j+1),type:'TEXT'});rows=raw;}}
+  const nc=cols.length;
+  if(nc>LIM.cols){notes.push(`欄數 ${nc} 超過上限 ${LIM.cols}`);return {ok:false,notes,cols:[],rows:[]};}
+  if(rows.length>LIM.rows){notes.push(`列數 ${fmtN(rows.length)} 超過上限 ${fmtN(LIM.rows)}`);return {ok:false,notes,cols,rows:[]};}
+  const out=new Array(rows.length);
+  for(let r=0;r<rows.length;r++){const src=rows[r],a=new Array(nc);for(let j=0;j<nc;j++){const v=src[j];a[j]=v==null?'':String(v);}out[r]=a;}
+  if(o.auto&&!ds.cfgCols){cols.forEach((c,j)=>{let any=false,ok=true;for(let r=0;r<out.length;r++){const v=out[r][j].trim();if(v==='')continue;any=true;if(canonNum(v)===null||(/^[+-]?0\d/.test(v))||v.replace(/[^\d]/g,'').length>15){ok=false;break;}}if(any&&ok)c.type='NUMBER';});}
+  if(!out.length)notes.push('沒有資料列');
+  return {ok:true,notes,cols,rows:out};
+}
+function openImport(){
+  const st={ds:[],hdr:'auto',auto:false,enc:'utf-8',buf:null,ext:'',fname:'',warns:[]};
+  const m=modal({title:'匯入資料',wide:true,html:`
+   <div class="row"><label class="btn" style="border:1px solid var(--line);padding:5px 12px;border-radius:6px;cursor:pointer">📂 選擇檔案（xlsx／xlsm／csv／tsv／txt）<input type="file" id="impFile" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden></label><span id="impFn" class="hint"></span>
+     <label>文字檔編碼 <select id="impEnc"><option value="utf-8">UTF-8</option><option value="big5">Big5／CP950</option></select></label></div>
+   <div><label for="impPaste"><b>或直接貼上表格資料</b>（自 Excel 複製即為 Tab 分隔；亦可貼 CSV）</label>
+     <textarea id="impPaste" class="paste" rows="5" spellcheck="false" placeholder="CUST_ID&#9;SD_RATIO&#10;00123456&#9;0.75"></textarea>
+     <div class="row"><label>貼上資料的 CTE 名稱 <input type="text" id="impPName" value="NEW_CTE"></label></div></div>
+   <div class="row"><label>首列處理 <select id="impHdr"><option value="auto">自動（有「表格設定」→首列為資料；否則首列為標題）</option><option value="header">首列為標題（欄位名稱）</option><option value="data">首列為資料（欄位自動命名 COL1…）</option></select></label>
+     <label><input type="checkbox" id="impAuto"> 自動判斷數值欄（預設全部 TEXT，可保留前導零）</label></div>
+   <div id="impWarn"></div><div id="impPlan"></div>
+   <p class="hint">XLSM 僅讀取儲存格資料，不會執行巨集；公式僅讀取檔案內的快取值；日期會轉為 YYYY-MM-DD 文字。欄位標題可為中文，含空白或符號者輸出時會自動加雙引號。</p>`,
+   buttons:[{text:'取消'},{text:'匯入選取項目',cls:'primary',onClick:({close})=>doImport(close)}]});
+  const body=m.body;
+  const plan=()=>{
+    const o={hdr:st.hdr,auto:st.auto};
+    st.ds.forEach(d=>{d._b=d.disabled?{ok:false,notes:d.pre||[],cols:[],rows:[]}:buildCte(d,o);});
+    $('#impWarn',body).innerHTML=st.warns.length?`<div class="warnbox"><ul>${st.warns.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`:'';
+    $('#impPlan',body).innerHTML=st.ds.length?`<table class="t"><thead><tr><th></th><th>來源</th><th>CTE 名稱</th><th>列數</th><th>欄數</th><th>備註</th></tr></thead><tbody>${st.ds.map((d,i)=>`<tr><td><input type="checkbox" data-sel="${i}" ${d.sel&&d._b.ok?'checked':''} ${d._b.ok?'':'disabled'} aria-label="匯入此項"></td><td>${esc(d.label)}</td><td><input type="text" data-nm="${i}" value="${esc(d.name)}"></td><td class="num">${fmtN(d._b.rows.length)}</td><td class="num">${d._b.cols.length}</td><td class="fe" style="color:var(--warn)">${esc(d._b.notes.join('；'))}</td></tr>`).join('')}</tbody></table>`:'<div class="hint">尚未選擇檔案或貼上資料。</div>';
+  };
+  const setFileDs=async()=>{
+    st.warns=[];st.ds=st.ds.filter(d=>d.kind==='paste');
+    if(!st.buf)return;
+    try{
+      if(st.ext==='xlsx'||st.ext==='xlsm'){const wb=await readXlsx(st.buf);st.warns=wb.warns;
+        const det=detectConfig(wb.sheets);
+        const fds=det||wb.sheets.map(s=>({label:s.name,raw:s.rows,cfgCols:null,name:sanitizeIdent(s.name),sel:true,pre:[]}));
+        if(det)st.warns.push('偵測到「WithTable_參數」與「表格設定」，已依舊工具的對應關係建立 CTE。');
+        st.ds=[...fds,...st.ds];}
+      else{const txt=new TextDecoder(st.enc==='big5'?'big5':'utf-8').decode(st.buf);
+        if((txt.match(/\ufffd/g)||[]).length>0)st.warns.push('內容含無法解碼字元（�），可能是編碼選錯，請切換 UTF-8／Big5 再試。');
+        const first=txt.slice(0,txt.search(/\r|\n|$/));const dl=st.ext==='tsv'?'\t':st.ext==='csv'?',':(first.includes('\t')?'\t':',');
+        st.ds=[{label:st.fname,raw:parseDelimited(txt,dl),cfgCols:null,name:sanitizeIdent(st.fname.replace(/\.[^.]+$/,'')),sel:true,pre:[]},...st.ds];}
+    }catch(e){st.warns.push('讀取失敗：'+e.message);}
+    plan();
+  };
+  const setPaste=()=>{
+    const t=$('#impPaste',body).value;st.ds=st.ds.filter(d=>d.kind!=='paste');
+    if(t.trim()){const dl=t.includes('\t')?'\t':',';st.ds.push({kind:'paste',label:'貼上資料',raw:parseDelimited(t,dl),cfgCols:null,name:sanitizeIdent($('#impPName',body).value),sel:true,pre:[]});}
+    plan();
+  };
+  $('#impFile',body).onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    if(f.size>LIM.file){toast('檔案超過 '+(LIM.file/1048576)+' MB 上限','err');return;}
+    const ext=f.name.split('.').pop().toLowerCase();
+    if(ext==='xls'){toast('不支援舊版 .xls，請另存為 .xlsx 或 CSV','err');return;}
+    st.ext=ext;st.fname=f.name;$('#impFn',body).textContent=f.name+'（'+fmtN(f.size)+' bytes）';st.buf=await f.arrayBuffer();await setFileDs();};
+  $('#impEnc',body).onchange=e=>{st.enc=e.target.value;if(st.buf&&st.ext!=='xlsx'&&st.ext!=='xlsm')setFileDs();};
+  $('#impPaste',body).oninput=debounce(setPaste,250);$('#impPName',body).oninput=debounce(setPaste,250);
+  $('#impHdr',body).onchange=e=>{st.hdr=e.target.value;plan();};
+  $('#impAuto',body).onchange=e=>{st.auto=e.target.checked;plan();};
+  body.addEventListener('input',e=>{const i=e.target.dataset&&e.target.dataset.nm;if(i!=null)st.ds[+i].name=e.target.value.trim().toUpperCase();});
+  body.addEventListener('change',e=>{const i=e.target.dataset&&e.target.dataset.sel;if(i!=null)st.ds[+i].sel=e.target.checked;});
+  plan();
+  async function doImport(close){
+    const chosen=st.ds.filter(d=>d.sel&&d._b&&d._b.ok);
+    if(!chosen.length){toast('請先選擇要匯入的項目','err');return;}
+    const names=new Set(P.ctes.map(c=>c.name));let last=null,n=0,rn=0;
+    chosen.forEach(d=>{let nm=(d.name||'').toUpperCase()||'NEW_CTE';const u=uniqName(nm,names);if(u!==nm)toast(`名稱 ${nm} 已存在，改為 ${u}`);names.add(u);
+      const c=newCte(u,d._b.cols,d._b.rows);P.ctes.push(c);last=c;n++;rn+=d._b.rows.length;});
+    SEL=last.id;touchSettings();close();G.cte=null;refreshAll();showTab('data');toast(`已匯入 ${n} 個 CTE、${fmtN(rn)} 列`,'ok');
+  }
+}
+
+/* ================= 版面：側欄 / 統計 / 狀態 ================= */
+const TABS=[['data','📋 資料'],['cols','🧱 欄位設定'],['opts','⚙️ 生成選項'],['sql','🧾 SQL 輸出'],['check','🔍 檢核'],['manage','🗄️ 資料管理'],['help','📖 說明']];
+function renderTabs(){$('#tabs').innerHTML=TABS.map(([k,t])=>`<button type="button" role="tab" data-tab="${k}" class="${k===TAB?'act':''}" aria-selected="${k===TAB}">${t}</button>`).join('');}
+function renderSide(){
+  const ul=$('#cteList');
+  ul.innerHTML=P.ctes.map((c,i)=>{const ec=c.enabled?errCount(c):0;
+    return `<li draggable="true" data-id="${c.id}" class="${c.id===SEL?'act':''}${c.enabled?'':' off'}"><input type="checkbox" class="en" ${c.enabled?'checked':''} aria-label="啟用 ${esc(c.name)}" title="啟用／停用（停用者不輸出至合併 SQL）"><div class="meta"><div class="nm">${esc(c.name)}</div><div class="sub">${fmtN(c.rows.length)} 列 × ${c.columns.length} 欄 ${ec?`<span class="err-dot">· ${fmtN(ec)} 項錯誤</span>`:''}</div></div><div class="mv"><button type="button" class="up" ${i===0?'disabled':''} aria-label="上移">▲</button><button type="button" class="dn" ${i===P.ctes.length-1?'disabled':''} aria-label="下移">▼</button></div></li>`;}).join('')||'<li style="cursor:default;color:var(--mut)">（尚無 CTE）</li>';
+}
+function renderStats(){
+  const en=enabledCtes();const rows=en.reduce((a,c)=>a+c.rows.length,0);const ec=collectErrors(en).total;
+  $('#stats').innerHTML=`<div class="stat"><b>${en.length} / ${P.ctes.length}</b><span>啟用 CTE／總數</span></div><div class="stat"><b>${fmtN(rows)}</b><span>啟用 CTE 資料列</span></div><div class="stat ${ec?'bad':''}"><b>${fmtN(ec)}</b><span>檢核錯誤</span></div><div class="stat"><b>${esc(MODE_NAME[P.settings.sqlMode].split('（')[0])}</b><span>預設生成模式</span></div>`;
+  const c=cur();$('#stCur').textContent=c?`目前：${c.name} ｜ ${fmtN(c.rows.length)} 列 × ${c.columns.length} 欄 ｜ ${errCount(c)?'錯誤 '+fmtN(errCount(c))+' 項':'檢核通過'}`:'尚未選擇 CTE';
+}
+function refreshLight(){if(!P)return;renderSide();renderStats();if(TAB==='check')renderCheck();}
+const scheduleRefresh=debounce(refreshLight,300);
+function refreshAll(){renderProjSel();renderTabs();renderSide();renderStats();showTab(TAB,true);}
+function showTab(t,keep){TAB=t;renderTabs();$$('.pane').forEach(p=>p.classList.toggle('act',p.id==='pane-'+t));
+  ({data:renderData,cols:renderCols,opts:renderOpts,sql:renderSql,check:renderCheck,manage:renderManage,help:renderHelp})[t]();}
+function renderProjSel(){$('#projSel').innerHTML=PLIST.map(p=>`<option value="${p.id}" ${p.id===P.id?'selected':''}>${esc(p.name)}</option>`).join('');}
+function emptyState(msg){return `<div class="empty card"><div style="font-size:36px">🧩</div><p>${msg||'目前專案尚無 CTE'}</p><div class="btns"><button class="primary" type="button" data-act="import">📥 匯入資料</button><button type="button" data-act="addcte">＋新增空白 CTE</button><button type="button" data-act="sample">✨ 載入範例資料</button></div></div>`;}
+function bindEmpty(pane){$$('[data-act]',pane).forEach(b=>b.onclick=()=>{({import:openImport,addcte:addCte,sample:loadSample})[b.dataset.act]();});}
+
+/* ================= 資料頁（虛擬捲動） ================= */
+const G={cte:null,view:null,sel:new Set(),start:-1,cnt:0,q:'',focus:null};
+function colW(cte){return cte.columns.length>=8?130:150;}
+function renderData(){
+  const pane=$('#pane-data'),cte=cur();
+  if(!cte){pane.innerHTML=emptyState();bindEmpty(pane);G.cte=null;return;}
+  if(G.cte!==cte.id){G.cte=cte.id;G.view=null;G.sel=new Set();G.q='';G.start=-1;}
+  const nc=cte.columns.length,cw=colW(cte);
+  pane.innerHTML=`<div class="tb"><input type="text" id="gq" placeholder="🔎 搜尋資料…" value="${esc(G.q)}" style="width:200px" aria-label="搜尋"><button type="button" id="gAdd">＋新增列</button><button type="button" id="gDel" class="danger">🗑 刪除選取列（<span id="gSelN">${G.sel.size}</span>）</button><button type="button" id="gAll">全選目前清單</button><button type="button" id="gClr" class="danger">清空資料</button><button type="button" id="gPaste">📥 匯入／貼上</button><span class="sp"></span><span class="hint" id="gInfo"></span></div>
+  <div class="gscroll" id="gscroll" style="--cw:${cw}px;--w:${84+nc*cw}px"><div class="ghead"><div class="rn">選取／#</div>${cte.columns.map(c=>`<div title="${esc(c.name)}（${c.type}）">${esc(c.name)}<small>${c.type==='NUMBER'?'N':'T'}</small></div>`).join('')}</div><div class="gbody" id="gbody"><div class="grows" id="grows"></div></div></div>
+  <div class="hint">直接編輯儲存格；可自 Excel 複製多列多欄後在儲存格上按 Ctrl+V 貼上。文字中的換行以「↵」顯示。紅底表示該格未通過檢核。</div>`;
+  const sc=$('#gscroll'),gr=$('#grows');
+  sc.onscroll=()=>paintRows(false);
+  $('#gq').oninput=debounce(()=>{G.q=$('#gq').value;buildView();sc.scrollTop=0;paintRows(true);},200);
+  $('#gAdd').onclick=()=>{if(G.q){G.q='';$('#gq').value='';G.view=null;}cte.rows.push(new Array(nc).fill(''));touch(cte,true);buildView();paintRows(true);sc.scrollTop=sc.scrollHeight;setTimeout(()=>{paintRows(true);const el=$(`.gr[data-i="${cte.rows.length-1}"] .c`);if(el)el.focus();},30);};
+  $('#gDel').onclick=async()=>{if(!G.sel.size){toast('請先勾選要刪除的列');return;}if(!await confirmBox(`確定刪除選取的 ${G.sel.size} 列？`))return;const s=G.sel;cte.rows=cte.rows.filter((_,i)=>!s.has(i));G.sel=new Set();touch(cte,true);buildView();paintRows(true);updSel();};
+  $('#gAll').onclick=()=>{const total=G.view?G.view:cte.rows.map((_,i)=>i);total.forEach(i=>G.sel.add(i));paintRows(true);updSel();};
+  $('#gClr').onclick=async()=>{if(!await confirmBox('確定清空此 CTE 的全部資料列？（欄位設定保留）'))return;cte.rows=[];G.sel=new Set();touch(cte,true);buildView();paintRows(true);};
+  $('#gPaste').onclick=openImport;
+  gr.addEventListener('input',e=>{const t=e.target;if(!t.classList.contains('c'))return;const i=+t.closest('.gr').dataset.i,j=+t.dataset.j;const val=t.value.replace(/↵/g,'\n');
+    const row=cte.rows[i];while(row.length<=j)row.push('');row[j]=val;const er=cellErr(cte.columns[j],val);t.classList.toggle('bad',!!er);if(er)t.title=er;else t.removeAttribute('title');touch(cte,true);});
+  gr.addEventListener('change',e=>{const t=e.target;if(!t.classList.contains('rs'))return;const gi=+t.closest('.gr').dataset.i;if(t.checked)G.sel.add(gi);else G.sel.delete(gi);t.closest('.gr').classList.toggle('sel',t.checked);updSel();});
+  gr.addEventListener('focusin',e=>{const t=e.target;if(t.classList.contains('c'))G.focus={i:+t.closest('.gr').dataset.i,j:+t.dataset.j};});
+  gr.addEventListener('keydown',e=>{const t=e.target;if(!t.classList.contains('c')||e.isComposing)return;const i=+t.closest('.gr').dataset.i,j=+t.dataset.j;
+    if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();moveFocus(i,j,1);}else if(e.key==='ArrowUp'){e.preventDefault();moveFocus(i,j,-1);}});
+  gr.addEventListener('paste',e=>{const txt=e.clipboardData.getData('text');if(!/[\t\r\n]/.test(txt.replace(/[\r\n]+$/,'')))return;const f=e.target.closest&&e.target.closest('.c');if(!f)return;e.preventDefault();
+    const i0=+f.closest('.gr').dataset.i,j0=+f.dataset.j;const data=parseDelimited(txt,'\t');let ign=0;
+    data.forEach((r,k)=>{const ri=i0+k;while(cte.rows.length<=ri)cte.rows.push(new Array(nc).fill(''));r.forEach((v,m)=>{if(j0+m<nc){cte.rows[ri][j0+m]=v;}else if(v!=='')ign++;});});
+    touch(cte,true);buildView();paintRows(true);toast(`已貼上 ${data.length} 列${ign?'（超出欄位範圍的資料已略過）':''}`,'ok');});
+  buildView();paintRows(true);
+  function updSel(){const s=$('#gSelN');if(s)s.textContent=G.sel.size;}
+  G.updSel=updSel;
+}
+function buildView(){
+  const cte=cur();if(!cte)return;const q=G.q.trim().toLowerCase();
+  if(!q){G.view=null;}else{const v=[];for(let i=0;i<cte.rows.length;i++){const r=cte.rows[i];for(let j=0;j<r.length;j++){if(r[j]!=null&&String(r[j]).toLowerCase().includes(q)){v.push(i);break;}}}G.view=v;}
+  const gi=$('#gInfo');if(gi)gi.textContent=G.view?`符合 ${fmtN(G.view.length)} / 共 ${fmtN(cte.rows.length)} 列`:`共 ${fmtN(cte.rows.length)} 列`;
+}
+function paintRows(force){
+  const cte=cur(),sc=$('#gscroll');if(!cte||!sc)return;
+  const total=G.view?G.view.length:cte.rows.length;
+  const first=Math.max(0,Math.floor(sc.scrollTop/ROWH)-6),cnt=Math.ceil((sc.clientHeight||400)/ROWH)+14;
+  $('#gbody').style.height=(total*ROWH)+'px';
+  if(!force&&first===G.start&&cnt===G.cnt)return;
+  G.start=first;G.cnt=cnt;const end=Math.min(total,first+cnt);let h='';const cols=cte.columns;
+  for(let p=first;p<end;p++){const i=G.view?G.view[p]:p;const row=cte.rows[i]||[];const sel=G.sel.has(i);
+    h+=`<div class="gr${sel?' sel':''}" data-i="${i}"><label class="rn"><input type="checkbox" class="rs" ${sel?'checked':''} aria-label="選取第 ${i+1} 列"><span>${i+1}</span></label>`;
+    for(let j=0;j<cols.length;j++){const v=row[j]==null?'':String(row[j]);const er=cellErr(cols[j],v);
+      h+=`<input class="c${cols[j].type==='NUMBER'?' num':''}${er?' bad':''}" data-j="${j}" value="${esc(v.replace(/\r?\n/g,'↵'))}" ${er?`title="${esc(er)}"`:''} spellcheck="false" aria-label="${esc(cols[j].name)} 第 ${i+1} 列">`;}
+    h+='</div>';}
+  const gr=$('#grows');gr.innerHTML=h;gr.style.top=(first*ROWH)+'px';
+}
+function moveFocus(i,j,dir){
+  const cte=cur(),sc=$('#gscroll');const total=G.view?G.view.length:cte.rows.length;const pos=G.view?G.view.indexOf(i):i;const np=pos+dir;if(np<0||np>=total)return;
+  const top=np*ROWH;if(top<sc.scrollTop)sc.scrollTop=top;else if(top+ROWH+34>sc.scrollTop+sc.clientHeight)sc.scrollTop=top+ROWH+34-sc.clientHeight;
+  paintRows(true);const ni=G.view?G.view[np]:np;const el=$(`.gr[data-i="${ni}"] .c[data-j="${j}"]`);if(el){el.focus();el.select();}
+}
+function gotoCell(cteId,r,c){SEL=cteId;G.cte=null;showTab('data');renderSide();const sc=$('#gscroll');if(!sc)return;sc.scrollTop=Math.max(0,r*ROWH-60);paintRows(true);setTimeout(()=>{paintRows(true);const el=$(`.gr[data-i="${r}"] .c[data-j="${c}"]`);if(el){el.focus();el.select();}},30);}
+
+/* ================= 欄位設定頁 ================= */
+/* 名稱欄位的提示（錯誤／輸出形式），僅更新文字，不重建畫面，避免輸入中失去焦點、點擊落空（中文輸入法尤其明顯） */
+function colHint(cte,name,idx){
+  const S=P.settings,ck=identCheck(name,S);
+  if(ck.err)return {err:ck.err,note:''};
+  if(idx!=null&&cte.columns.findIndex(x=>x.name===name)!==idx)return {err:'欄位名稱重複',note:''};
+  return {err:'',note:ck.quote?`SQL 輸出為 "${name}"（加雙引號）`:'SQL 輸出為 '+name};
+}
+function updColHints(cte){
+  const S=P.settings,pane=$('#pane-cols');if(!pane)return;
+  const ne=$('#cNameErr'),nn=$('#cNameNote');
+  if(ne){const ck=identCheck(cte.name,S);const dup=!ck.err&&P.ctes.some(o=>o!==cte&&o.enabled&&o.name===cte.name);ne.textContent=ck.err||(dup?'與其他啟用中的 CTE 重複':'');if(nn)nn.textContent=(!ck.err&&!dup)?(ck.quote?`SQL 輸出為 "${cte.name}"（加雙引號）`:''):'';}
+  $$('#pane-cols tbody tr').forEach((tr,i)=>{const h=colHint(cte,cte.columns[i].name,i);$('.fe',tr).textContent=h.err;$('.fq',tr).textContent=h.note;});
+}
+function renderCols(){
+  const pane=$('#pane-cols'),cte=cur();if(!cte){pane.innerHTML=emptyState();bindEmpty(pane);return;}
+  const S=P.settings;
+  pane.innerHTML=`<div class="card"><h3>CTE 基本設定 <button type="button" id="cDel" class="danger">🗑 刪除此 CTE</button></h3>
+   <div class="grid2"><div><label for="cName">CTE 名稱（自動轉大寫）</label><input type="text" id="cName" value="${esc(cte.name)}" style="width:100%"><div class="fe" id="cNameErr"></div><div class="fq" id="cNameNote"></div><div class="hint">長度上限 ${S.identMaxBytes} bytes（${S.dbCharset==='big5'?'Big5':'UTF-8'} 計算，可於「生成選項」調整）。中文、含空白或符號的名稱可使用，輸出時依「引號策略」自動加雙引號。</div></div>
+   <div><label for="cMode">生成模式</label><select id="cMode"><option value="">跟隨專案預設（${esc(MODE_NAME[S.sqlMode].split('（')[0])}）</option>${Object.entries(MODE_NAME).map(([k,t])=>`<option value="${k}" ${cte.mode===k?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div><label><input type="checkbox" id="cEn" ${cte.enabled?'checked':''}> 啟用（輸出至合併 SQL／ZIP）</label></div></div></div>
+  <div class="card"><h3>欄位定義 <button type="button" id="cAdd">＋新增欄位</button></h3>
+  <table class="t"><thead><tr><th>#</th><th>欄位名稱（可輸入中文；英文自動轉大寫）</th><th>型態</th><th>順序</th><th></th></tr></thead><tbody>${cte.columns.map((c,i)=>
+   `<tr data-i="${i}"><td>${i+1}</td><td><input type="text" class="cn" value="${esc(c.name)}" style="width:100%" aria-label="第 ${i+1} 欄名稱"><div class="fe"></div><div class="fq"></div></td><td><select class="ct"><option ${c.type==='TEXT'?'selected':''}>TEXT</option><option ${c.type==='NUMBER'?'selected':''}>NUMBER</option></select></td><td><button type="button" class="cu" ${i===0?'disabled':''}>▲</button> <button type="button" class="cd" ${i===cte.columns.length-1?'disabled':''}>▼</button></td><td><button type="button" class="cx danger" ${cte.columns.length<2?'disabled':''}>✕</button></td></tr>`).join('')}</tbody></table>
+  <div class="hint">TEXT 會加單引號並跳脫 '；NUMBER 不加引號，空白輸出 NULL，且只接受合法數值（不可為 SQL 表達式）。日期建議用 TEXT 保存。</div></div>`;
+  updColHints(cte);
+  $('#cName').onchange=e=>{const v=e.target.value.trim().toUpperCase();cte.name=v;e.target.value=v;G.cte=null;touchSettings();updColHints(cte);renderSide();};
+  $('#cMode').onchange=e=>{cte.mode=e.target.value;touch(cte,false);P._sv++;markDirty();renderCols();};
+  $('#cEn').onchange=e=>{cte.enabled=e.target.checked;touchSettings();renderSide();updColHints(cte);};
+  $('#cDel').onclick=async()=>{if(!await confirmBox(`確定刪除 CTE「${cte.name}」及其全部資料？`))return;P.ctes=P.ctes.filter(c=>c!==cte);SEL=P.ctes[0]?P.ctes[0].id:null;G.cte=null;touchSettings();refreshAll();};
+  $('#cAdd').onclick=()=>{let k=cte.columns.length+1,n='COL'+k;const s=new Set(cte.columns.map(c=>c.name));while(s.has(n))n='COL'+(++k);cte.columns.push({name:n,type:'TEXT'});cte.rows.forEach(r=>r.push(''));G.cte=null;touch(cte,true);renderCols();};
+  const tr=e=>+e.target.closest('tr').dataset.i;
+  /* 輸入中即時寫入（略過輸入法組字中），失焦／Enter 時再正規化；全程不重建畫面 */
+  const applyName=(e,fin)=>{const i=tr(e);let v=normHeader(e.target.value);if(!fin&&e.isComposing)return;
+    cte.columns[i].name=v;if(fin)e.target.value=v;G.cte=null;touch(cte,false);updColHints(cte);};
+  $$('.cn',pane).forEach(inp=>{inp.addEventListener('input',e=>applyName(e,false));inp.addEventListener('change',e=>applyName(e,true));
+    inp.addEventListener('compositionend',e=>{const i=+e.target.closest('tr').dataset.i;cte.columns[i].name=normHeader(e.target.value);G.cte=null;touch(cte,false);updColHints(cte);});
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.target.blur();}});});
+  $$('.ct',pane).forEach(i=>i.onchange=e=>{cte.columns[tr(e)].type=e.target.value;G.cte=null;touch(cte,false);});
+  const swap=(a,b)=>{[cte.columns[a],cte.columns[b]]=[cte.columns[b],cte.columns[a]];cte.rows.forEach(r=>{const x=r[a];r[a]=r[b];r[b]=x;});G.cte=null;touch(cte,true);renderCols();};
+  $$('.cu',pane).forEach(b=>b.onclick=e=>{const i=tr(e);swap(i,i-1);});
+  $$('.cd',pane).forEach(b=>b.onclick=e=>{const i=tr(e);swap(i,i+1);});
+  $$('.cx',pane).forEach(b=>b.onclick=async e=>{const i=tr(e);if(!await confirmBox(`刪除欄位「${cte.columns[i].name}」及該欄資料？`))return;cte.columns.splice(i,1);cte.rows.forEach(r=>r.splice(i,1));G.cte=null;touch(cte,true);renderCols();});
+}
+
+/* ================= 生成選項頁 ================= */
+function renderOpts(){
+  const S=P.settings,pane=$('#pane-opts');
+  pane.innerHTML=`<div class="card"><h3>專案層級的 SQL 生成選項</h3><div class="grid2">
+   <div><label>預設生成模式<select data-k="sqlMode">${Object.entries(MODE_NAME).map(([k,t])=>`<option value="${k}" ${S.sqlMode===k?'selected':''}>${t}</option>`).join('')}</select></label><div class="hint">舊 VBA 使用 UNION（會去除重複列）；新版預設 UNION ALL 以保留所有資料。JSON_TABLE 適合上萬筆資料（需 Oracle 12.1.0.2+）。</div></div>
+   <div><label>欄位／CTE 名稱的雙引號策略<select data-k="identQuote">${Object.entries(QUOTE_NAME).map(([k,t])=>`<option value="${k}" ${S.identQuote===k?'selected':''}>${t}</option>`).join('')}</select></label><div class="hint">中文名稱建議用「安全」：加雙引號後不受資料庫識別字規則限制。名稱統一轉大寫，中文沒有大小寫，所以 "分科" 與 分科 在 Oracle 中指向同一欄；英文名稱不會因加引號而變成區分大小寫。</div></div>
+   <div><label>識別字長度上限<select data-k="identMaxBytes"><option value="30" ${S.identMaxBytes===30?'selected':''}>30 bytes（相容舊版 Oracle，預設）</option><option value="128" ${S.identMaxBytes===128?'selected':''}>128 bytes（12.2 以上）</option></select></label></div>
+   <div><label>資料庫字元集（用來計算名稱長度）<select data-k="dbCharset"><option value="utf8" ${S.dbCharset==='utf8'?'selected':''}>UTF-8／AL32UTF8（中文字 3 bytes）</option><option value="big5" ${S.dbCharset==='big5'?'selected':''}>Big5／ZHT16BIG5（中文字 2 bytes）</option></select></label><div class="hint">不確定時選 UTF-8（較保守）；可在資料庫執行 SELECT VALUE FROM NLS_DATABASE_PARAMETERS WHERE PARAMETER='NLS_CHARACTERSET' 確認。</div></div>
+   <div><label>TEXT 空白值<select data-k="textBlank"><option value="emptyString" ${S.textBlank==='emptyString'?'selected':''}>輸出 ''（Oracle 視同 NULL；與舊版一致）</option><option value="null" ${S.textBlank==='null'?'selected':''}>輸出 NULL</option></select></label></div>
+   <div><label>分批列數（0＝不分批）<input type="number" data-k="batch" min="0" step="100" value="${S.batch}"></label><div class="hint">僅 UNION 模式適用：超過此列數時拆成 NAME_P001… 子 CTE，再以同名 CTE 合併。</div></div>
+   <div><label><input type="checkbox" data-k="aliasAll" ${S.aliasAll?'checked':''}> 每一列 SELECT 都加欄位別名（與舊版相同）</label><div class="hint">取消後僅首列加別名，輸出檔較小。</div></div>
+   <div><label><input type="checkbox" data-k="testQuery" ${S.testQuery?'checked':''}> 個別 CTE 輸出時附加 SELECT * FROM … ;</label></div></div></div>
+  <div class="card"><h3>檔案輸出選項</h3><div class="grid2">
+   <div><label>編碼<select data-k="encoding"><option value="utf-8" ${S.encoding==='utf-8'?'selected':''}>UTF-8</option><option value="utf-8-bom" ${S.encoding==='utf-8-bom'?'selected':''}>UTF-8（含 BOM）</option><option value="big5" ${S.encoding==='big5'?'selected':''}>Big5／CP950</option></select></label><div class="hint">用記事本等工具開啟中文亂碼時，請改選「UTF-8（含 BOM）」或 Big5。Big5 遇到無法表示的字元會阻擋下載並列出，不會靜默替換。</div></div>
+   <div><label>換行<select data-k="newline"><option value="crlf" ${S.newline==='crlf'?'selected':''}>CRLF（Windows，與舊版相同）</option><option value="lf" ${S.newline==='lf'?'selected':''}>LF</option></select></label></div>
+   <div><label>副檔名<select data-k="ext"><option value="sql" ${S.ext==='sql'?'selected':''}>.sql</option><option value="txt" ${S.ext==='txt'?'selected':''}>.txt（與舊版相同）</option></select></label></div></div></div>`;
+  $$('[data-k]',pane).forEach(el=>el.onchange=()=>{const k=el.dataset.k;let v=el.type==='checkbox'?el.checked:el.value;if(k==='identMaxBytes')v=+v;if(k==='batch'){v=Math.max(0,Math.floor(+v||0));el.value=v;}S[k]=v;touchSettings();});
+}
+
+/* ================= SQL 輸出頁 ================= */
+let SQLTOK=0,RUNCTX=null;
+function setProg(pct,label){const p=$('#prog');if(pct==null){p.style.display='none';return;}p.style.display='flex';$('#progTxt').textContent=(label?label+' ':'')+pct+'%';$('#progBar').style.width=pct+'%';}
+$('#btnCancel').onclick=()=>{if(RUNCTX)RUNCTX.cancel=true;};
+function renderSql(){
+  const pane=$('#pane-sql');
+  if(!P.ctes.length){pane.innerHTML=emptyState();bindEmpty(pane);return;}
+  const prev=$('#sqlScope')?$('#sqlScope').value:'merged';
+  const en=enabledCtes();
+  pane.innerHTML=`<div class="card"><div class="row"><label>輸出範圍 <select id="sqlScope"><option value="one">個別：目前選取的 CTE</option><option value="merged">合併：所有啟用的 CTE（單一 WITH）</option><option value="test">完整測試 SQL：合併＋SELECT * FROM …</option></select></label>
+   <label id="lblTest" style="display:none">查詢對象 <select id="sqlTest">${en.map(c=>`<option>${esc(c.name)}</option>`).join('')}</select></label>
+   <span style="flex:1"></span><button type="button" id="sqCopy">📋 複製 SQL</button><button type="button" class="primary" id="sqDl">⬇ 下載 SQL</button><button type="button" class="gold" id="sqZip">🗜 下載 ZIP（全部）</button></div>
+   <div id="sqMsg"></div><div class="hint" id="sqStat"></div><pre id="sqlOut" tabindex="0" aria-label="SQL 預覽">（產生中…）</pre></div>`;
+  $('#sqlScope').value=prev==='one'||prev==='test'?prev:'merged';
+  const upd=()=>{$('#lblTest').style.display=$('#sqlScope').value==='test'?'':'none';refreshSql();};
+  $('#sqlScope').onchange=upd;$('#sqlTest').onchange=refreshSql;
+  $('#sqCopy').onclick=()=>doOut('copy');$('#sqDl').onclick=()=>doOut('dl');$('#sqZip').onclick=doZip;
+  upd();
+}
+function sqlPlan(){
+  const sc=$('#sqlScope').value,S=P.settings;let ctes,testName=null,fname;
+  if(sc==='one'){const c=cur();ctes=c?[c]:[];if(S.testQuery&&c)testName=c.name;fname=c?safeName(c.name):'CTE';}
+  else{ctes=enabledCtes();fname='合併WITH指令';if(sc==='test'){const s=$('#sqlTest');testName=s&&s.value||(ctes[0]&&ctes[0].name)||null;}}
+  return {ctes,testName,fname:fname+'.'+S.ext,sc};
+}
+async function refreshSql(){
+  const tok=++SQLTOK,pl=sqlPlan(),S=P.settings;const out=$('#sqlOut');if(!out)return;
+  const setDis=d=>['sqCopy','sqDl','sqZip'].forEach(id=>{const b=$('#'+id);if(b)b.disabled=d;});
+  if(!pl.ctes.length){$('#sqMsg').innerHTML='<div class="warnbox">沒有可輸出的 CTE（請先啟用或新增）。</div>';out.textContent='';$('#sqStat').textContent='';setDis(true);return;}
+  const er=collectErrors(pl.ctes);
+  const warn=[...new Set(pl.ctes.flatMap(c=>validateCte(c).warnings))];
+  if(er.total){setDis(true);const top=er.items.slice(0,8).map(x=>`<li>${esc(x.cte.name)}${x.r>=0?` 第 ${x.r+1} 列／${esc(x.cte.columns[x.c]?x.cte.columns[x.c].name:'')}`:''}：${esc(x.msg)}</li>`).join('');
+    $('#sqMsg').innerHTML=`<div class="errbox"><b>尚有 ${fmtN(er.total)} 項錯誤，已停止產生 SQL。</b>請至「檢核」頁修正。<ul>${top}</ul></div>`;out.textContent='';$('#sqStat').textContent='';return;}
+  setDis(false);
+  const cells=pl.ctes.reduce((a,c)=>a+c.rows.length*c.columns.length,0);const maxRows=cells>300000?100:0;
+  out.textContent='（產生中…）';
+  try{const ctx=new Ctx({total:pl.ctes.reduce((a,c)=>a+Math.min(c.rows.length,maxRows||1e12),0),onProgress:(p,l)=>{if(tok===SQLTOK)setProg(p,l);}});RUNCTX=ctx;
+    const r=await genSql(pl.ctes,S,{maxRows,testName:pl.testName,ctx});setProg(null);if(tok!==SQLTOK)return;
+    out.textContent=firstLines(r.parts,300);
+    $('#sqStat').textContent=`${pl.ctes.length} 個 CTE ｜ ${fmtN(r.rows)} 列${maxRows?'（預覽截斷）':''} ｜ SQL 長度約 ${fmtN(r.len)} 字元 ｜ 模式：${[...new Set(pl.ctes.map(modeOf))].map(m=>MODE_NAME[m].split('（')[0]).join('、')} ｜ 預覽顯示前 300 行`;
+    const all=[...warn,...r.warnings];
+    $('#sqMsg').innerHTML=all.length?`<div class="warnbox"><b>提醒</b><ul>${all.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`:'';
+  }catch(e){setProg(null);if(tok===SQLTOK){out.textContent='';if(e.message!=='CANCELLED')$('#sqMsg').innerHTML=`<div class="errbox">產生失敗：${esc(e.message)}</div>`;}}
+}
+async function fullGen(pl){
+  const S=P.settings;const total=pl.ctes.reduce((a,c)=>a+c.rows.length,0);
+  const ctx=new Ctx({total,onProgress:setProg});RUNCTX=ctx;
+  try{const r=await genSql(pl.ctes,S,{testName:pl.testName,ctx});setProg(null);return r;}catch(e){setProg(null);if(e.message==='CANCELLED'){toast('已取消');return null;}throw e;}
+}
+function badChars(bad){return '輸出編碼 Big5 無法表示下列字元：'+bad.slice(0,20).join(' ')+(bad.length>20?` …等 ${bad.length} 個`:'')+'。請改用 UTF-8，或修改資料。';}
+async function doOut(kind){
+  const pl=sqlPlan(),S=P.settings;if(collectErrors(pl.ctes).total){toast('尚有檢核錯誤，無法輸出','err');return;}
+  const r=await fullGen(pl);if(!r)return;
+  if(kind==='copy'){
+    const txt=r.parts.join('');const ok=r.len<=20000000&&await copyText(txt);
+    if(ok)toast(`已複製 SQL（${fmtN(r.len)} 字元）`,'ok');else toast('SQL 過大或剪貼簿被阻擋，請改用「下載 SQL」','err');return;}
+  const b=await partsToBlob(r.parts,S);if(!b.blob){toast(badChars(b.bad),'err');return;}
+  download(b.blob,pl.fname);toast('已下載 '+pl.fname,'ok');
+}
+async function doZip(){
+  const S=P.settings,en=enabledCtes();if(!en.length){toast('沒有啟用的 CTE','err');return;}
+  if(collectErrors(en).total){toast('尚有檢核錯誤，無法輸出','err');return;}
+  const files=[],manifest={tool:APP.name,version:APP.ver,generatedAt:new Date().toISOString(),encoding:S.encoding,newline:S.newline,settings:S,ctes:[],files:[]},report=[];
+  for(const c of en){const r=await fullGen({ctes:[c],testName:S.testQuery?c.name:null});if(!r)return;const b=await partsToBlob(r.parts,S);if(!b.blob){toast(badChars(b.bad),'err');return;}
+    const fn=safeName(c.name)+'.'+S.ext;files.push({name:fn,data:b.blob});manifest.files.push(fn);
+    manifest.ctes.push({name:c.name,mode:modeOf(c),rows:c.rows.length,columns:c.columns});
+    [...validateCte(c).warnings,...r.warnings].forEach(w=>report.push(`[${c.name}] ${w}`));}
+  const rm=await fullGen({ctes:en,testName:null});if(!rm)return;const bm=await partsToBlob(rm.parts,S);if(!bm.blob){toast(badChars(bm.bad),'err');return;}
+  const mn='合併WITH指令.'+S.ext;files.push({name:mn,data:bm.blob});manifest.files.push(mn);
+  files.push({name:'manifest.json',data:new TextEncoder().encode(JSON.stringify(manifest,null,2))});
+  files.push({name:'警告報告.txt',data:new TextEncoder().encode(report.length?report.join('\r\n'):'（無警告）')});
+  download(await makeZip(files),safeName(P.name)+'_SQL.zip');toast('已下載 ZIP（'+files.length+' 個檔案）','ok');
+}
+
+/* ================= 檢核頁 ================= */
+function renderCheck(){
+  const pane=$('#pane-check');if(!P.ctes.length){pane.innerHTML=emptyState();bindEmpty(pane);return;}
+  const en=enabledCtes();const er=collectErrors(en);const warns=en.flatMap(c=>validateCte(c).warnings.map(w=>`[${c.name}] ${w}`));
+  pane.innerHTML=`<div class="card"><h3>檢核結果 <span class="${er.total?'err-dot':''}" style="${er.total?'':'color:var(--ok)'}">${er.total?fmtN(er.total)+' 項錯誤':'✔ 全部通過'}</span></h3>
+   ${er.total?`<table class="t"><thead><tr><th>CTE</th><th>列</th><th>欄</th><th>原因</th><th></th></tr></thead><tbody>${er.items.slice(0,500).map((x,i)=>`<tr><td>${esc(x.cte.name)}</td><td class="num">${x.r>=0?x.r+1:'—'}</td><td>${x.r>=0&&x.cte.columns[x.c]?esc(x.cte.columns[x.c].name):'—'}</td><td>${esc(x.msg)}</td><td>${x.r>=0?`<button type="button" data-go="${i}">前往</button>`:`<button type="button" data-cols="${x.cte.id}">欄位設定</button>`}</td></tr>`).join('')}</tbody></table>${er.items.length<er.total?`<div class="hint">僅列出前 ${er.items.length} 筆，共 ${fmtN(er.total)} 項。</div>`:''}`:'<div class="hint">所有啟用的 CTE 均可產生 SQL。停用的 CTE 不檢核。</div>'}</div>
+  <div class="card"><h3>提醒（不影響產生）</h3>${warns.length?`<ul>${warns.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:'<div class="hint">無。</div>'}</div>`;
+  $$('[data-go]',pane).forEach(b=>b.onclick=()=>{const x=er.items[+b.dataset.go];gotoCell(x.cte.id,x.r,x.c);});
+  $$('[data-cols]',pane).forEach(b=>b.onclick=()=>{SEL=b.dataset.cols;G.cte=null;renderSide();showTab('cols');});
+}
+
+/* ================= 資料管理頁 ================= */
+function sampleData(){
+  const names=new Set(P.ctes.map(c=>c.name));
+  const a=newCte(uniqName('CUSTOMER_LIST',names),[{name:'CUST_ID',type:'TEXT'},{name:'客戶名稱',type:'TEXT'},{name:'營授比',type:'NUMBER'}],[
+    ['00123456','台灣示範股份有限公司','0.75'],['00876543',"O'Brien Trading & Co.",''],['12345678','第一行\n第二行','.5'],['00123456','台灣示範股份有限公司','0.75']]);
+  names.add(a.name);
+  const b=newCte(uniqName('PD_TBL',names),[{name:'GRADE',type:'TEXT'},{name:'PD_VALUE',type:'NUMBER'}],[['AAA','0.0003'],['AA','0.0008'],['A','0.0015'],['BBB','0.0040']]);
+  return [a,b];
+}
+function loadSample(){const [a,b]=sampleData();P.ctes.push(a,b);SEL=a.id;G.cte=null;touchSettings();refreshAll();showTab('data');toast('已載入範例資料（2 個 CTE）','ok');}
+function addCte(){const names=new Set(P.ctes.map(c=>c.name));const c=newCte(uniqName('NEW_CTE',names),[{name:'COL1',type:'TEXT'},{name:'COL2',type:'TEXT'}],[['','']]);P.ctes.push(c);SEL=c.id;G.cte=null;touchSettings();refreshAll();showTab('data');}
+function projectJson(){return {app:APP.db,schemaVersion:APP.schema,exportedAt:new Date().toISOString(),name:P.name,settings:P.settings,ctes:P.ctes.map(c=>({id:c.id,name:c.name,enabled:c.enabled,mode:c.mode||'',columns:c.columns,rows:c.rows}))};}
+function importProjectObj(o){
+  if(!o||o.app!==APP.db)throw new Error('這不是本工具匯出的專案 JSON（app 欄位不符）');
+  if(o.schemaVersion!==APP.schema)throw new Error('不支援的 schemaVersion：'+o.schemaVersion);
+  if(!Array.isArray(o.ctes))throw new Error('缺少 ctes 陣列');
+  const p=newProject((String(o.name||'匯入專案')).slice(0,60)+'（匯入）');
+  const st=o.settings||{};p.settings={...DEFSET};
+  if(['unionAll','union','jsonTable'].includes(st.sqlMode))p.settings.sqlMode=st.sqlMode;
+  if(st.identMaxBytes===128)p.settings.identMaxBytes=128;
+  if(['safe','minimal','always'].includes(st.identQuote))p.settings.identQuote=st.identQuote;
+  if(['utf8','big5'].includes(st.dbCharset))p.settings.dbCharset=st.dbCharset;
+  if(['emptyString','null'].includes(st.textBlank))p.settings.textBlank=st.textBlank;
+  if(typeof st.aliasAll==='boolean')p.settings.aliasAll=st.aliasAll;
+  if(Number.isFinite(st.batch)&&st.batch>=0)p.settings.batch=Math.floor(st.batch);
+  if(typeof st.testQuery==='boolean')p.settings.testQuery=st.testQuery;
+  if(['utf-8','utf-8-bom','big5'].includes(st.encoding))p.settings.encoding=st.encoding;
+  if(['crlf','lf'].includes(st.newline))p.settings.newline=st.newline;
+  if(['sql','txt'].includes(st.ext))p.settings.ext=st.ext;
+  o.ctes.forEach((c,i)=>{
+    if(!c||typeof c.name!=='string'||!Array.isArray(c.columns)||!Array.isArray(c.rows))throw new Error(`第 ${i+1} 個 CTE 結構不正確`);
+    const cols=c.columns.map(x=>{if(!x||typeof x.name!=='string'||!['TEXT','NUMBER'].includes(x.type))throw new Error(`CTE ${c.name} 的欄位定義不正確`);return {name:x.name,type:x.type};});
+    if(cols.length>LIM.cols||c.rows.length>LIM.rows)throw new Error(`CTE ${c.name} 超過欄／列數上限`);
+    const rows=c.rows.map(r=>{if(!Array.isArray(r))throw new Error(`CTE ${c.name} 的資料列格式不正確`);const a=new Array(cols.length);for(let j=0;j<cols.length;j++)a[j]=r[j]==null?'':String(r[j]);return a;});
+    const x=newCte(c.name,cols,rows);x.enabled=c.enabled!==false;x.mode=['unionAll','union','jsonTable'].includes(c.mode)?c.mode:'';p.ctes.push(x);});
+  return p;
+}
+function csvOf(cte,safe){
+  const q=v=>{let s=v==null?'':String(v);return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+  const lines=[cte.columns.map(c=>q(c.name)).join(','),cte.columns.map(c=>c.type).join(',')];
+  const guard=(c,v)=>{if(!safe||c.type!=='TEXT')return v;return /^[=+\-@\t\r]/.test(v||'')?"'"+v:v;};
+  cte.rows.forEach(r=>lines.push(cte.columns.map((c,j)=>q(guard(c,r[j]))).join(',')));
+  return lines.join('\r\n');
+}
+function renderManage(){
+  const pane=$('#pane-manage');
+  pane.innerHTML=`<div class="card"><h3>備份與還原（專案 JSON）</h3><div class="row"><button type="button" class="primary" id="mExp">⬇ 匯出目前專案（JSON）</button><label class="btn" style="border:1px solid var(--line);padding:5px 12px;border-radius:6px;cursor:pointer">⬆ 匯入專案 JSON<input type="file" id="mImp" accept=".json,application/json" hidden></label></div><div class="hint">匯入會建立「新專案」，不會覆蓋現有專案。瀏覽器清除網站資料、無痕模式都可能使資料消失，請定期匯出備份。</div></div>
+  <div class="card"><h3>匯出 CSV（目前 CTE）</h3><div class="row"><button type="button" id="mCsv">⬇ 匯出欄位設定＋資料 CSV</button><label><input type="checkbox" id="mSafe" checked> 防止 Excel 公式注入（TEXT 欄以 = + - @ 開頭者前置單引號）</label></div><div class="hint">第 1 列欄位名稱、第 2 列型態、其後為資料；UTF-8 含 BOM。</div></div>
+  <div class="card"><h3>範例與清除</h3><div class="row"><button type="button" id="mSample">✨ 載入範例資料</button><button type="button" class="danger" id="mClear">清除目前專案的所有 CTE</button><button type="button" class="danger" id="mWipe">清除全部專案與本機資料</button></div></div>
+  <div class="card"><h3>儲存空間</h3><div id="mStore" class="hint">估算中…</div></div>`;
+  $('#mExp').onclick=()=>{download(new Blob([JSON.stringify(projectJson())],{type:'application/json'}),safeName(P.name)+'_備份.json');toast('已匯出專案 JSON','ok');};
+  $('#mImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>LIM.file*3)throw new Error('檔案過大');const o=JSON.parse(await f.text());const p=importProjectObj(o);await switchToNew(p);toast('已匯入為新專案：'+p.name,'ok');}catch(err){toast('匯入失敗：'+err.message,'err');}e.target.value='';};
+  $('#mCsv').onclick=()=>{const c=cur();if(!c){toast('尚未選擇 CTE','err');return;}download(new Blob(['\ufeff'+csvOf(c,$('#mSafe').checked)],{type:'text/csv'}),safeName(c.name)+'.csv');};
+  $('#mSample').onclick=loadSample;
+  $('#mClear').onclick=async()=>{if(!await confirmBox('確定清除目前專案的所有 CTE 與資料？此動作無法復原（建議先匯出備份）。'))return;P.ctes=[];SEL=null;G.cte=null;touchSettings();refreshAll();};
+  $('#mWipe').onclick=async()=>{if(!await confirmBox('確定清除「全部專案」與本機資料庫？此動作無法復原！'))return;DB.db.close();await new Promise(r=>{const q=indexedDB.deleteDatabase(APP.db);q.onsuccess=q.onerror=q.onblocked=()=>r();});location.reload();};
+  if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{$('#mStore').textContent=`已使用約 ${(e.usage/1048576).toFixed(1)} MB／可用配額約 ${(e.quota/1048576).toFixed(0)} MB`;}).catch(()=>{$('#mStore').textContent='無法估算';});else $('#mStore').textContent='此瀏覽器不支援儲存空間估算';
+}
+function renderHelp(){
+  $('#pane-help').innerHTML=`<div class="card"><h3>使用說明</h3>
+  <h4>這個工具做什麼？</h4><p>把 Excel／CSV／貼上的表格資料，轉成 Oracle 的 <code>WITH 名稱 AS (SELECT … FROM DUAL UNION ALL …)</code> 指令，可個別輸出，也可把多個 CTE 合併成單一 WITH。本工具只產生 SQL，不連資料庫、不上傳資料。</p>
+  <h4>基本流程</h4><ol><li>按左下「匯入資料」：選 Excel／CSV 檔，或直接貼上表格。</li><li>確認 CTE 名稱、欄位名稱與型態（TEXT／NUMBER）。</li><li>在「資料」頁檢查／編輯；「檢核」頁會列出所有錯誤。</li><li>在「生成選項」選擇 UNION ALL、UNION 或 JSON_TABLE。</li><li>到「SQL 輸出」預覽，複製或下載 SQL／ZIP。</li></ol>
+  <h4>中文（或含空白、符號）的欄位名稱</h4><ul><li>欄位標題可直接用中文；匯入時會清除多餘空白與換行，標題空白者自動命名 COL＋欄號，重複者自動加 _2、_3。</li><li>預設「安全」策略：中文、含空白或符號、保留字的名稱，輸出時自動加雙引號，例如 <code>'台灣' AS "客戶名稱"</code>，避免因資料庫字元集或識別字規則而失敗。</li><li>名稱統一轉大寫；中文沒有大小寫，所以後續查詢寫 <code>"客戶名稱"</code> 或 <code>客戶名稱</code> 都指向同一欄。含空白或符號的名稱（如 <code>"金額(萬)"</code>）後續查詢一律要加雙引號。</li><li>長度限制以位元組計：UTF-8 資料庫中文字 3 bytes、Big5 資料庫 2 bytes；Oracle 12.1 以前上限 30 bytes（UTF-8 約 10 個中文字）。可在「生成選項」調整字元集與上限。</li><li>想沿用舊 VBA 的「中文不加引號」寫法，可把引號策略改成「精簡」。</li></ul>
+  <h4>從舊版 Excel 工具搬移</h4><p>匯入含「WithTable_參數」與「表格設定」工作表的活頁簿時，會依舊工具的對應建立 CTE，欄位型態沿用設定，且依舊版行為把首列視為資料。舊版使用 UNION（去除重複列）；新版預設 UNION ALL（保留），要完全相同請改選 UNION。</p>
+  <h4>型態與空值</h4><ul><li>TEXT：加單引號、單引號跳脫為 ''；換行等控制字元以 CHR() 組合；超過 4000 bytes 視為錯誤。</li><li>NUMBER：不加引號，只接受合法數值；空白輸出 NULL。</li><li>前導零（統編、帳號）務必使用 TEXT。</li></ul>
+  <h4>大量資料</h4><p>上萬筆建議用 JSON_TABLE 模式（以 TO_CLOB 分段組成，每段 ≤ 3900 bytes），或設定分批。單一 SQL 在 Oracle 的實際可執行上限因版本與設定而異，請先以少量資料測試。</p>
+  <h4>注意事項</h4><ul><li>含「&」的資料：在 SQL Developer／SQL*Plus 執行前先下 <code>SET DEFINE OFF</code>。</li><li>資料存在本機 IndexedDB；勿用無痕模式，並定期匯出 JSON 備份。</li><li>輸出編碼選 Big5 時，無法表示的字元會阻擋下載並列出。</li><li>本工具未連線 Oracle，產出的 SQL 請先在測試環境驗證。</li></ul></div>`;
+}
+
+/* ================= 專案操作 ================= */
+async function switchToNew(p){
+  await persist();P=p;SEL=p.ctes[0]?p.ctes[0].id:null;G.cte=null;DIRTY=true;await persist();PLIST=await listProjects();refreshAll();
+}
+async function openProject(id){await persist();try{P=await loadProject(id);}catch(e){toast('載入失敗：'+e.message,'err');return;}SEL=P.ctes[0]?P.ctes[0].id:null;G.cte=null;await DB.tx(['meta'],'readwrite',async m=>{m.put({k:'lastProject',v:id});});refreshAll();}
+$('#projSel').onchange=e=>openProject(e.target.value);
+$('#btnNewProj').onclick=async()=>{const n=await promptBox('新專案名稱','新專案');if(!n)return;await switchToNew(newProject(n));};
+$('#btnRenProj').onclick=async()=>{const n=await promptBox('專案名稱',P.name);if(!n)return;P.name=n;markDirty();await persist();PLIST=await listProjects();renderProjSel();};
+$('#btnDupProj').onclick=async()=>{const n=await promptBox('複製為（新專案名稱）',P.name+'（複本）');if(!n)return;const p=newProject(n);p.settings={...P.settings};P.ctes.forEach(c=>{const x=newCte(c.name,c.columns.map(k=>({...k})),c.rows.map(r=>r.slice()));x.enabled=c.enabled;x.mode=c.mode;p.ctes.push(x);});await switchToNew(p);toast('已複製專案','ok');};
+$('#btnDelProj').onclick=async()=>{if(!await confirmBox(`確定刪除專案「${P.name}」？此動作無法復原。`))return;const id=P.id;DIRTY=false;await deleteProjectDb(id);PLIST=await listProjects();if(PLIST.length){P=await loadProject(PLIST[0].id);}else{P=newProject('我的專案');DIRTY=true;await persist();PLIST=await listProjects();}SEL=P.ctes[0]?P.ctes[0].id:null;G.cte=null;refreshAll();};
+$('#btnAddCte').onclick=addCte;
+$('#btnImport').onclick=openImport;
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)showTab(b.dataset.tab);});
+(function bindSide(){const ul=$('#cteList');let dragId=null;
+  ul.addEventListener('click',e=>{const li=e.target.closest('li[data-id]');if(!li)return;const id=li.dataset.id;const i=P.ctes.findIndex(c=>c.id===id);
+    if(e.target.classList.contains('en')){P.ctes[i].enabled=e.target.checked;touchSettings();return;}
+    if(e.target.classList.contains('up')||e.target.classList.contains('dn')){const j=e.target.classList.contains('up')?i-1:i+1;if(j<0||j>=P.ctes.length)return;[P.ctes[i],P.ctes[j]]=[P.ctes[j],P.ctes[i]];touchSettings();renderSide();if(TAB==='sql')renderSql();return;}
+    if(SEL!==id){SEL=id;G.cte=null;renderSide();renderStats();showTab(TAB==='manage'||TAB==='help'||TAB==='opts'?'data':TAB);}});
+  ul.addEventListener('dragstart',e=>{const li=e.target.closest('li[data-id]');if(!li)return;dragId=li.dataset.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragId);});
+  ul.addEventListener('dragover',e=>{const li=e.target.closest('li[data-id]');if(!li||!dragId)return;e.preventDefault();$$('li',ul).forEach(x=>x.classList.remove('dragover'));li.classList.add('dragover');});
+  ul.addEventListener('drop',e=>{const li=e.target.closest('li[data-id]');if(!li||!dragId)return;e.preventDefault();const a=P.ctes.findIndex(c=>c.id===dragId),b=P.ctes.findIndex(c=>c.id===li.dataset.id);if(a<0||b<0||a===b){renderSide();return;}const [x]=P.ctes.splice(a,1);P.ctes.splice(b,0,x);dragId=null;touchSettings();renderSide();if(TAB==='sql')renderSql();});
+  ul.addEventListener('dragend',()=>{dragId=null;$$('li',ul).forEach(x=>x.classList.remove('dragover'));});
+})();
+window.addEventListener('pagehide',()=>{if(DIRTY)persist();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&DIRTY)persist();});
+
+/* ================= 啟動 ================= */
+async function init(){
+  try{
+    if(!window.indexedDB)throw new Error('此瀏覽器不支援 IndexedDB');
+    await DB.open();
+    PLIST=await listProjects();
+    const last=await DB.tx(['meta'],'readonly',async m=>req(m.get('lastProject')));
+    const id=last&&PLIST.find(p=>p.id===last.v)?last.v:(PLIST[0]&&PLIST[0].id);
+    if(id)P=await loadProject(id);else{P=newProject('我的專案');DIRTY=true;await persist();PLIST=await listProjects();}
+    SEL=P.ctes[0]?P.ctes[0].id:null;
+    refreshAll();
+    $('#saveState').textContent=LASTSAVE?'✔ 已儲存 '+hhmmss(LASTSAVE):'已載入專案';
+  }catch(e){
+    document.body.innerHTML=`<div style="max-width:640px;margin:60px auto;padding:20px;background:#fff;border:1px solid #e6b8ba;border-radius:10px"><h2 style="color:#c0262d">無法開啟本機資料庫（IndexedDB）</h2><p>${esc(e.message||e)}</p><p>請勿使用無痕／私密模式，並確認瀏覽器允許此網頁儲存資料；或改用 Edge／Chrome 開啟。</p></div>`;
+  }
+}
+init();
+})();
+</script>
+</body>
+</html>

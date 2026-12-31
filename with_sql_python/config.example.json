@@ -1,0 +1,22 @@
+{
+  "last_file": "",
+  "geometry": "1100x760",
+  "options": {
+    "union_all": true,
+    "header_row": true,
+    "quote_ident": true,
+    "append_main_select": false,
+    "write_individual": true,
+    "encoding": "utf-8",
+    "date_format": "YYYY/MM/DD",
+    "output_dir": "",
+    "merged_file_name": "合併WITH指令.txt",
+    "output_mode": "auto",
+    "auto_threshold_rows": 200,
+    "chunk_bytes": 2000,
+    "rows_per_block": 1000,
+    "block_bytes": 300000,
+    "json_error_on_error": true,
+    "materialize": false
+  }
+}

@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL CTE 解析與欄位說明匯出工具</title>
+<style>
+:root{--wine:#7a1424;--wine2:#9b2335;--wine-l:#f6e9ea;--gold:#c9a227;--gold-l:#fbf3d9;--ink:#2b2b2b;--mut:#6b6b6b;--line:#e3d9c6;--bg:#faf7f0;--ok:#2e7d32;--warn:#b26a00;--card:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
+header.top{background:var(--wine);color:#fff;padding:10px 18px;display:flex;align-items:center;gap:12px;border-bottom:4px solid var(--gold)}
+header.top h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.5px}
+header.top .sub{font-size:12px;opacity:.85}
+header.top .sp{flex:1}
+.layout{display:flex;min-height:calc(100vh - 56px)}
+nav.side{width:190px;flex:none;background:#fff;border-right:1px solid var(--line);padding:10px 8px}
+nav.side a{display:block;padding:9px 12px;margin-bottom:4px;border-radius:6px;color:var(--ink);text-decoration:none;cursor:pointer}
+nav.side a:hover{background:var(--gold-l)}
+nav.side a.on{background:var(--wine);color:#fff}
+nav.side .hint{font-size:11px;color:var(--mut);padding:10px 12px;line-height:1.6}
+main#main{flex:1;min-width:0;padding:16px 20px;overflow:auto}
+h2{margin:0 0 12px;font-size:18px;color:var(--wine)}
+h3{margin:0 0 8px;font-size:15px;color:var(--wine)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+@media(max-width:1000px){.grid2{grid-template-columns:1fr}nav.side{width:140px}}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.row.end{justify-content:flex-end}
+.btn{border:1px solid var(--wine);background:#fff;color:var(--wine);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
+.btn:hover{background:var(--wine-l)}
+.btn.pri{background:var(--wine);color:#fff}
+.btn.pri:hover{background:var(--wine2)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#222;font-weight:700}
+.btn.danger{border-color:#b00020;color:#b00020}
+.btn.sm{padding:3px 8px;font-size:12px}
+input[type=text],select,textarea{font:inherit;border:1px solid #cdbf9f;border-radius:6px;padding:6px 8px;background:#fff;color:var(--ink)}
+input[type=text]:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+textarea.sql{width:100%;height:calc(100vh - 330px);min-height:280px;font-family:Consolas,"Courier New","Microsoft JhengHei",monospace;font-size:13px;line-height:1.5;white-space:pre;overflow:auto;tab-size:4}
+textarea.dict{width:100%;height:140px;font-family:Consolas,monospace;font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:#fff;border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-size:24px;color:var(--wine)}
+.stat span{font-size:12px;color:var(--mut)}
+table.t{width:100%;border-collapse:collapse;background:#fff;font-size:13px}
+table.t th{background:var(--wine);color:#fff;padding:6px 8px;text-align:left;font-weight:600;position:sticky;top:0;white-space:nowrap}
+table.t td{border-bottom:1px solid var(--line);padding:5px 8px;vertical-align:top;word-break:break-word}
+table.t tr:hover td{background:#fffbea}
+table.t td.c,table.t th.c{text-align:center}
+table.t td.num{text-align:right}
+td.mono{font-family:Consolas,"Courier New",monospace;font-size:12px}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:8px;max-height:calc(100vh - 300px);background:#fff}
+.tw.free{max-height:none}
+input.note{width:100%;min-width:180px;padding:4px 6px;border:1px solid transparent;background:#fcfaf4}
+input.note:hover{border-color:var(--line)}
+.badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;background:#eee;color:#666;white-space:nowrap}
+.badge.manual{background:#dff0d8;color:#2e6b2e}
+.badge.sql{background:var(--gold-l);color:#7a5c00}
+.badge.dict{background:#e3ecfb;color:#254b8a}
+.badge.warn{background:#fdecc8;color:#8a5a00}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px;border-bottom:2px solid var(--wine);padding-bottom:6px}
+.tab{padding:5px 12px;border:1px solid var(--line);background:#fff;border-radius:6px 6px 0 0;cursor:pointer;font-size:13px}
+.tab:hover{background:var(--gold-l)}
+.tab.on{background:var(--wine);color:#fff;border-color:var(--wine)}
+.tab small{opacity:.75;margin-left:4px}
+.muted{color:var(--mut);font-size:12px}
+.warnbox{background:#fff8e1;border:1px solid #f0d58a;border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:13px}
+.warnbox li{margin:3px 0}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.sect-h{display:flex;align-items:center;gap:8px;margin:16px 0 6px}
+.sect-h h3{margin:0}
+.dag{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff;max-height:560px}
+.dag g.n{cursor:pointer}
+.dag g.n:hover rect{stroke:#000}
+.dag text{font-size:12px;font-family:inherit}
+.legend span{display:inline-block;width:12px;height:12px;border-radius:3px;margin:0 4px 0 12px;vertical-align:-2px}
+.modal-wrap{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:50}
+.modal{background:#fff;border-radius:10px;padding:18px;min-width:320px;max-width:90vw;border-top:4px solid var(--gold)}
+.modal input[type=text]{width:100%;margin:8px 0}
+#toast{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;flex-direction:column;gap:8px}
+#toast div{background:#333;color:#fff;padding:9px 14px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.3);max-width:420px}
+.help h3{margin-top:16px}
+.help li{margin:4px 0;line-height:1.7}
+.help code,code.k{background:var(--gold-l);padding:1px 5px;border-radius:4px;font-family:Consolas,monospace;font-size:12px}
+.help pre{background:#2b2b2b;color:#f1e6c8;padding:10px 12px;border-radius:6px;overflow:auto;font-size:12px}
+.fatal{max-width:640px;margin:60px auto;background:#fff;border:2px solid var(--wine);border-radius:10px;padding:24px}
+@media print{header.top,nav.side,.btn{display:none}}
+</style>
+</head>
+<body>
+<header class="top"><h1>🧩 SQL CTE 解析與欄位說明匯出工具</h1><span class="sub">離線單檔｜解析 CTE 欄位、資料表、WHERE 條件｜匯出 Excel</span><span class="sp"></span><span class="sub">V1</span></header>
+<div class="layout"><nav class="side" id="nav"></nav><main id="main"></main></div>
+<div id="toast"></div>
+<script>
+/* ===================== CORE:BEGIN (SQL 解析 / 備註對應 / XLSX 產生) ===================== */
+const Core = (function () {
+'use strict';
+
+/* ---------- 常數 ---------- */
+const RESERVED = new Set(['END','NULL','TRUE','FALSE','FROM','WHERE','AND','OR','NOT','IN','IS','LIKE','BETWEEN','THEN','ELSE','WHEN','CASE','ON','AS','SELECT','DISTINCT','ASC','DESC','OVER']);
+const OPKW = new Set(['AND','OR','NOT','IN','IS','LIKE','BETWEEN','THEN','ELSE','WHEN','CASE','DISTINCT','UNIQUE','ALL']);
+const JOINKW = new Set(['JOIN','INNER','LEFT','RIGHT','FULL','CROSS','NATURAL','OUTER','APPLY']);
+const ALIAS_STOP = new Set(['JOIN','INNER','LEFT','RIGHT','FULL','CROSS','NATURAL','OUTER','APPLY','ON','USING','WHERE','GROUP','ORDER','HAVING','PARTITION','SAMPLE','PIVOT','UNPIVOT','VERSIONS','AS','FETCH','OFFSET','CONNECT','START','MODEL','UNION','INTERSECT','MINUS','EXCEPT','FOR','LATERAL','SET']);
+const SETOPS = new Set(['UNION','INTERSECT','MINUS','EXCEPT']);
+
+/* ---------- 詞法分析 ---------- */
+function tokenize(src) {
+  const toks = [], cmts = [];
+  const n = src.length;
+  const lineStarts = [0];
+  for (let i = 0; i < n; i++) if (src.charCodeAt(i) === 10) lineStarts.push(i + 1);
+  const lineOf = (pos) => {
+    let lo = 0, hi = lineStarts.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (lineStarts[mid] <= pos) lo = mid; else hi = mid - 1; }
+    return lo + 1;
+  };
+  const isIdStart = (c) => /[A-Za-z_\u0080-\uffff]/.test(c);
+  const isIdPart = (c) => /[\w$#\u0080-\uffff]/.test(c);
+  const push = (t, v, s, e, extra) => {
+    const tk = { t, v, s, e, ln: lineOf(s), ln2: lineOf(Math.max(s, e - 1)) };
+    if (t === 'id') tk.u = v.toUpperCase(); else tk.u = v;
+    if (extra) Object.assign(tk, extra);
+    toks.push(tk);
+  };
+  let i = 0;
+  while (i < n) {
+    const c = src[i];
+    if (c === ' ' || c === '\n' || c === '\r' || c === '\t' || c === '\u3000' || c === '\uFEFF' || c === '\u00a0') { i++; continue; }
+    if (c === '-' && src[i + 1] === '-') {
+      let j = src.indexOf('\n', i); if (j < 0) j = n;
+      let text = src.slice(i + 2, j).replace(/\r$/, '').trim().replace(/^-+\s*/, '');
+      cmts.push({ text, s: i, e: j, ln: lineOf(i), ln2: lineOf(i), used: false });
+      i = j; continue;
+    }
+    if (c === '/' && src[i + 1] === '*') {
+      let j = src.indexOf('*/', i + 2);
+      const end = j < 0 ? n : j + 2;
+      const body = src.slice(i + 2, j < 0 ? n : j);
+      if (body[0] !== '+') {
+        const text = body.split(/\r?\n/).map(x => x.replace(/^\s*\*+\s?/, '').trim()).filter(Boolean).join(' ');
+        cmts.push({ text, s: i, e: end, ln: lineOf(i), ln2: lineOf(end - 1), used: false });
+      }
+      i = end; continue;
+    }
+    // q'[...]' 與 N'...'
+    if ((c === 'q' || c === 'Q') && src[i + 1] === "'" && i + 2 < n) {
+      const d = src[i + 2];
+      const close = ({ '[': ']', '{': '}', '(': ')', '<': '>' })[d] || d;
+      const j = src.indexOf(close + "'", i + 3);
+      const end = j < 0 ? n : j + 2;
+      push('str', src.slice(i, end), i, end); i = end; continue;
+    }
+    if ((c === 'n' || c === 'N') && src[i + 1] === "'") {
+      let j = i + 2;
+      while (j < n) { if (src[j] === "'") { if (src[j + 1] === "'") { j += 2; continue; } break; } j++; }
+      push('str', src.slice(i, j + 1), i, Math.min(n, j + 1)); i = j + 1; continue;
+    }
+    if (c === "'") {
+      let j = i + 1;
+      while (j < n) { if (src[j] === "'") { if (src[j + 1] === "'") { j += 2; continue; } break; } j++; }
+      const end = Math.min(n, j + 1);
+      push('str', src.slice(i, end), i, end); i = end; continue;
+    }
+    if (c === '"') {
+      let j = src.indexOf('"', i + 1); if (j < 0) j = n;
+      push('qid', src.slice(i + 1, j), i, Math.min(n, j + 1)); i = j + 1; continue;
+    }
+    if (isIdStart(c)) {
+      let j = i + 1; while (j < n && isIdPart(src[j])) j++;
+      push('id', src.slice(i, j), i, j); i = j; continue;
+    }
+    if (/\d/.test(c) || (c === '.' && /\d/.test(src[i + 1] || ''))) {
+      const m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(src.slice(i, i + 40));
+      const len = m ? m[0].length : 1;
+      push('num', src.slice(i, i + len), i, i + len); i += len; continue;
+    }
+    if (c === '(') { push('lp', c, i, i + 1); i++; continue; }
+    if (c === ')') { push('rp', c, i, i + 1); i++; continue; }
+    if (c === ',') { push('comma', c, i, i + 1); i++; continue; }
+    if (c === '.') { push('dot', c, i, i + 1); i++; continue; }
+    if (c === ';') { push('semi', c, i, i + 1); i++; continue; }
+    const two = src.substr(i, 2);
+    if (['<>', '!=', '>=', '<=', '||', ':=', '=>', '..', '^='].includes(two)) { push('op', two, i, i + 2); i += 2; continue; }
+    push('op', c, i, i + 1); i++;
+  }
+  const codeLine = {};
+  toks.forEach(t => { for (let l = t.ln; l <= t.ln2; l++) codeLine[l] = true; });
+  const cmtByLine = {};
+  cmts.forEach(c => { for (let l = c.ln; l <= c.ln2; l++) (cmtByLine[l] = cmtByLine[l] || []).push(c); });
+  return { toks, cmts, codeLine, cmtByLine, lineOf };
+}
+
+/* ---------- 主解析 ---------- */
+function parse(src) {
+  src = String(src || '');
+  const { toks, cmts, codeLine, cmtByLine } = tokenize(src);
+  const warnings = [];
+  const keyCount = {};
+  const mkKey = (k) => { keyCount[k] = (keyCount[k] || 0) + 1; return keyCount[k] > 1 ? k + '#' + keyCount[k] : k; };
+
+  // 括號配對
+  const match = new Array(toks.length).fill(-1);
+  const stack = [];
+  toks.forEach((t, i) => {
+    if (t.t === 'lp') stack.push(i);
+    else if (t.t === 'rp') { if (stack.length) { const o = stack.pop(); match[o] = i; match[i] = o; } }
+  });
+  if (stack.length) { warnings.push('括號未完全配對（有 ' + stack.length + ' 個「(」沒有對應的「)」），解析結果可能不完整。'); stack.forEach(o => { match[o] = toks.length; }); }
+
+  const raw = (a, b) => {
+    if (b <= a) return '';
+    const st = toks[a].s, en = toks[b - 1].e;
+    let out = '', p = st;
+    cmts.filter(c => c.s >= st && c.e <= en).sort((x, y) => x.s - y.s).forEach(c => { out += src.slice(p, c.s) + ' '; p = c.e; });
+    out += src.slice(p, en);
+    return out.replace(/\s+/g, ' ').trim();
+  };
+  const unq = (t) => (t.t === 'id' ? t.v.toUpperCase() : t.v);
+
+  // 取備註：同行註解 + 正上方連續的獨立註解行
+  const cleanCmt = (c) => (/[\w\u0080-\uffff]/.test(c.text) ? c.text : '');
+  const claim = (l1, l2, opt) => {
+    opt = opt || {};
+    const parts = [];
+    // 上方
+    if (!opt.noAbove) {
+      let ln = l1 - 1; const above = [];
+      while (ln >= 1) {
+        const cs = (cmtByLine[ln] || []).filter(c => !c.used);
+        if (!cs.length || codeLine[ln]) break;
+        cs.forEach(c => { c.used = true; const t = cleanCmt(c); if (t) above.unshift(t); });
+        ln = Math.min.apply(null, cs.map(c => c.ln)) - 1;
+      }
+      parts.push.apply(parts, above);
+    }
+    if (!opt.noInline) {
+      for (let ln = l1; ln <= l2; ln++) {
+        (cmtByLine[ln] || []).forEach(c => {
+          if (c.used) return;
+          if (opt.standaloneOnly && codeLine[ln]) return;
+          c.used = true; const t = cleanCmt(c); if (t) parts.push(t);
+        });
+      }
+    }
+    return parts.join(' ');
+  };
+
+  const isQueryStart = (k) => {
+    const t = toks[k]; if (!t) return false;
+    if (t.t === 'id' && (t.u === 'SELECT' || t.u === 'WITH')) return true;
+    if (t.t === 'lp') return isQueryStart(k + 1);
+    return false;
+  };
+
+  // 狀態
+  const cteNames = new Set();
+  const ctes = [];
+  let cur = null;
+
+  function parseWith(k, e) {
+    let i = k;
+    if (toks[i] && toks[i].u === 'RECURSIVE') i++;
+    const defs = [];
+    while (i < e) {
+      const nt = toks[i];
+      if (!nt || !(nt.t === 'id' || nt.t === 'qid')) break;
+      let j = i + 1; const decl = [];
+      if (toks[j] && toks[j].t === 'lp') {
+        for (let q = j + 1; q < match[j]; q++) if (toks[q].t === 'id' || toks[q].t === 'qid') decl.push(unq(toks[q]));
+        j = match[j] + 1;
+      }
+      if (toks[j] && toks[j].u === 'AS') j++; else break;
+      while (toks[j] && toks[j].t === 'id' && ['MATERIALIZE', 'MATERIALIZED', 'NOT'].includes(toks[j].u)) j++;
+      if (!(toks[j] && toks[j].t === 'lp')) break;
+      defs.push({ name: unq(nt), decl, nameTok: nt, lp: j, bs: j + 1, be: Math.min(match[j], e) });
+      i = match[j] + 1;
+      if (toks[i] && toks[i].t === 'comma') { i++; continue; }
+      break;
+    }
+    return { defs, mainStart: i };
+  }
+
+  function splitSetOps(s, e) {
+    const parts = []; let ps = s, i = s;
+    while (i < e) {
+      const t = toks[i];
+      if (t.t === 'lp') { i = match[i] + 1; continue; }
+      if (t.t === 'id' && SETOPS.has(t.u)) {
+        parts.push({ s: ps, e: i });
+        i++; if (toks[i] && toks[i].u === 'ALL') i++;
+        ps = i; continue;
+      }
+      i++;
+    }
+    parts.push({ s: ps, e });
+    return parts;
+  }
+
+  function findClauses(s, e) {
+    const m = {};
+    let i = s;
+    const marks = [];
+    while (i < e) {
+      const t = toks[i];
+      if (t.t === 'lp') { i = match[i] + 1; continue; }
+      if (t.t === 'id') {
+        const u = t.u, nx = toks[i + 1] ? toks[i + 1].u : '';
+        if (u === 'SELECT' && m.select === undefined) { m.select = i; marks.push(['select', i]); }
+        else if (m.select !== undefined) {
+          if (u === 'FROM' && m.from === undefined) { m.from = i; marks.push(['from', i]); }
+          else if (u === 'WHERE' && m.where === undefined) { m.where = i; marks.push(['where', i]); }
+          else if (u === 'HAVING' && m.having === undefined) { m.having = i; marks.push(['having', i]); }
+          else if (u === 'START' && nx === 'WITH') marks.push(['start', i]);
+          else if (u === 'CONNECT' && nx === 'BY') marks.push(['connect', i]);
+          else if (u === 'GROUP' && nx === 'BY') marks.push(['group', i]);
+          else if (u === 'ORDER' && nx === 'BY') marks.push(['order', i]);
+          else if (u === 'MODEL' || u === 'FETCH' || u === 'OFFSET') marks.push(['other', i]);
+          else if (u === 'FOR' && nx === 'UPDATE') marks.push(['other', i]);
+          else if (u === 'INTO' && m.from === undefined) marks.push(['into', i]);
+        }
+      }
+      i++;
+    }
+    marks.sort((a, b) => a[1] - b[1]);
+    const out = {};
+    marks.forEach((mk, idx) => {
+      const end = idx + 1 < marks.length ? marks[idx + 1][1] : e;
+      if (out[mk[0]] === undefined) out[mk[0]] = { kw: mk[1], a: mk[1] + (mk[0] === 'group' || mk[0] === 'order' || mk[0] === 'start' || mk[0] === 'connect' ? 2 : 1), b: end };
+    });
+    return out;
+  }
+
+  function splitTop(a, b) {
+    const items = []; let st = a, i = a;
+    while (i < b) {
+      const t = toks[i];
+      if (t.t === 'lp') { i = match[i] + 1; continue; }
+      if (t.t === 'comma') { items.push({ s: st, e: i }); st = i + 1; }
+      i++;
+    }
+    items.push({ s: st, e: b });
+    return items.filter(x => x.e > x.s);
+  }
+
+  function splitConds(a, b) {
+    // 若整段被一層括號包住，則向內展開
+    while (b - a >= 2 && toks[a].t === 'lp' && match[a] === b - 1 && !isQueryStart(a + 1)) {
+      // 只有在內部含有最上層 AND/OR 時才展開
+      let hasLogic = false, i = a + 1, cd = 0;
+      while (i < b - 1) {
+        const t = toks[i];
+        if (t.t === 'lp') { i = match[i] + 1; continue; }
+        if (t.t === 'id') { if (t.u === 'CASE') cd++; else if (t.u === 'END') cd = Math.max(0, cd - 1); else if ((t.u === 'AND' || t.u === 'OR') && cd === 0) { hasLogic = true; break; } }
+        i++;
+      }
+      if (!hasLogic) break;
+      a++; b--;
+    }
+    let hasOr = false, i = a, cd = 0;
+    while (i < b) {
+      const t = toks[i];
+      if (t.t === 'lp') { i = match[i] + 1; continue; }
+      if (t.t === 'id') { if (t.u === 'CASE') cd++; else if (t.u === 'END') cd = Math.max(0, cd - 1); else if (t.u === 'OR' && cd === 0) hasOr = true; }
+      i++;
+    }
+    const sp = hasOr ? 'OR' : 'AND';
+    const items = []; let st = a; i = a; cd = 0; let bp = 0;
+    while (i < b) {
+      const t = toks[i];
+      if (t.t === 'lp') { i = match[i] + 1; continue; }
+      if (t.t === 'id') {
+        if (t.u === 'CASE') cd++;
+        else if (t.u === 'END') cd = Math.max(0, cd - 1);
+        else if (t.u === 'BETWEEN' && cd === 0) bp++;
+        else if (t.u === 'AND' && cd === 0) {
+          if (bp > 0) bp--;
+          else if (sp === 'AND') { items.push({ s: st, e: i }); st = i + 1; }
+        } else if (t.u === 'OR' && cd === 0 && sp === 'OR') { items.push({ s: st, e: i }); st = i + 1; }
+      }
+      i++;
+    }
+    items.push({ s: st, e: b });
+    return { conn: sp, items: items.filter(x => x.e > x.s) };
+  }
+
+  function addConds(a, b, type, scope) {
+    if (b <= a) return;
+    const sp = splitConds(a, b);
+    sp.items.forEach((it, idx) => {
+      const text = raw(it.s, it.e);
+      if (!text) return;
+      const comment = claim(toks[it.s].ln, toks[it.e - 1].ln2);
+      cur.conds.push({
+        type, scope, text, conn: idx === 0 ? '' : sp.conn, comment,
+        key: mkKey(cur.name + '|W|' + type + '|' + text.replace(/\s+/g, '').toUpperCase())
+      });
+    });
+  }
+
+  function scanSubqueries(a, b, scope) {
+    let i = a;
+    while (i < b) {
+      const t = toks[i];
+      if (t.t === 'lp' && isQueryStart(i + 1)) {
+        const m = Math.min(match[i], b);
+        analyzeQuery(i + 1, m, scope + ' › 子查詢', false);
+        i = match[i] + 1; continue;
+      }
+      i++;
+    }
+  }
+
+  function isDotted(a, b) {
+    if ((b - a) % 2 === 0) return false;
+    for (let i = a; i < b; i++) {
+      const t = toks[i];
+      if ((i - a) % 2 === 0) { if (!(t.t === 'id' || t.t === 'qid')) return false; }
+      else if (t.t !== 'dot') return false;
+    }
+    return true;
+  }
+
+  function describeColumn(a, b, idx) {
+    const text = raw(a, b);
+    const col = { name: '', expr: text, ref: null, star: false, scope: '', comment: '', key: '' };
+    const last = toks[b - 1];
+    let exprEnd = b;
+    if (b - a === 1 && last.v === '*') { col.name = '*'; col.star = true; col.starAlias = ''; return col; }
+    if (b - a >= 3 && last.v === '*' && toks[b - 2].t === 'dot') {
+      col.name = raw(a, b - 2) + '.*'; col.star = true; col.starAlias = raw(a, b - 2); return col;
+    }
+    let named = false;
+    if (b - a >= 3 && toks[b - 2].t === 'id' && toks[b - 2].u === 'AS' && (last.t === 'id' || last.t === 'qid')) {
+      col.name = unq(last); exprEnd = b - 2; named = true;
+    } else if (isDotted(a, b)) {
+      col.name = unq(last); named = true;
+      const parts = []; for (let i = a; i < b; i += 2) parts.push(unq(toks[i]));
+      col.ref = { alias: parts.length >= 2 ? parts[parts.length - 2] : '', col: parts[parts.length - 1] };
+    } else if (b - a >= 2 && (last.t === 'qid' || (last.t === 'id' && !RESERVED.has(last.u)))) {
+      const p = toks[b - 2];
+      if (!(p.t === 'dot' || p.t === 'op' || p.t === 'lp' || p.t === 'comma' || (p.t === 'id' && OPKW.has(p.u)))) {
+        col.name = unq(last); exprEnd = b - 1; named = true;
+      }
+    }
+    if (!named) { col.name = '(運算式' + idx + ')'; col.unnamed = true; }
+    col.expr = raw(a, exprEnd);
+    if (named && exprEnd !== b && isDotted(a, exprEnd)) {
+      const parts = []; for (let i = a; i < exprEnd; i += 2) parts.push(unq(toks[i]));
+      col.ref = { alias: parts.length >= 2 ? parts[parts.length - 2] : '', col: parts[parts.length - 1] };
+    }
+    return col;
+  }
+
+  function parseColumns(a, b, scope) {
+    let i = a;
+    while (i < b && toks[i].t === 'id' && ['DISTINCT', 'UNIQUE', 'ALL'].includes(toks[i].u)) i++;
+    const items = splitTop(i, b);
+    items.forEach((it, idx) => {
+      const col = describeColumn(it.s, it.e, idx + 1);
+      col.scope = scope;
+      col.comment = claim(toks[it.s].ln, toks[it.e - 1].ln2);
+      col.key = mkKey(cur.name + '|C|' + col.name);
+      cur.columns.push(col);
+    });
+  }
+
+  function readAlias(j, b) {
+    const t = toks[j];
+    if (!t || j >= b) return { alias: '', j };
+    if (t.t === 'id' && t.u === 'AS' && toks[j + 1] && (toks[j + 1].t === 'id' || toks[j + 1].t === 'qid')) return { alias: unq(toks[j + 1]), j: j + 2 };
+    if (t.t === 'qid' || (t.t === 'id' && !ALIAS_STOP.has(t.u))) return { alias: unq(t), j: j + 1 };
+    return { alias: '', j };
+  }
+
+  function skipToBoundary(j, b) {
+    while (j < b) {
+      const t = toks[j];
+      if (t.t === 'comma') return j;
+      if (t.t === 'id' && (JOINKW.has(t.u) || t.u === 'ON' || t.u === 'USING') && toks[j - 1] && toks[j - 1].t !== 'dot') return j;
+      if (t.t === 'lp') { j = match[j] + 1; continue; }
+      j++;
+    }
+    return j;
+  }
+
+  function addTable(parts, aliasTok, scope, lnA, lnB, isFunc) {
+    const names = parts.map(unq);
+    const name = names[names.length - 1];
+    const owner = names.length > 1 ? names.slice(0, -1).join('.') : '';
+    const isCte = !owner && cteNames.has(String(name).toUpperCase());
+    const rec = {
+      kind: isFunc ? 'FUNC' : (isCte ? 'CTE' : 'TABLE'),
+      owner, name, full: (owner ? owner + '.' + name : name) + (isFunc ? '(…)' : ''), alias: aliasTok || '', scope,
+      comment: claim(lnA, lnB), key: ''
+    };
+    rec.key = mkKey(cur.name + '|T|' + rec.full + '|' + rec.alias + '|' + scope);
+    cur.tables.push(rec);
+    if (isCte && cur.refs.indexOf(String(name).toUpperCase()) < 0) cur.refs.push(String(name).toUpperCase());
+  }
+
+  function parseFrom(a, b, scope) {
+    let i = a;
+    while (i < b) {
+      const t = toks[i];
+      if (t.t === 'comma') { i++; continue; }
+      if (t.t === 'id' && JOINKW.has(t.u)) { i++; continue; }
+      if (t.t === 'id' && t.u === 'ON') {
+        let j = i + 1;
+        while (j < b) {
+          const x = toks[j];
+          if (x.t === 'lp') { j = match[j] + 1; continue; }
+          if (x.t === 'comma') break;
+          if (x.t === 'id' && JOINKW.has(x.u) && toks[j - 1].t !== 'dot') break;
+          j++;
+        }
+        j = Math.min(j, b);
+        addConds(i + 1, j, 'JOIN ON', scope);
+        scanSubqueries(i + 1, j, scope);
+        i = j; continue;
+      }
+      if (t.t === 'id' && t.u === 'USING' && toks[i + 1] && toks[i + 1].t === 'lp') {
+        const m = match[i + 1];
+        cur.conds.push({ type: 'JOIN ON', scope, text: raw(i, m + 1), conn: '', comment: claim(t.ln, toks[Math.min(m, toks.length - 1)].ln2), key: mkKey(cur.name + '|W|USING|' + raw(i, m + 1).replace(/\s+/g, '').toUpperCase()) });
+        i = m + 1; continue;
+      }
+      if (t.t === 'lp') {
+        const m = Math.min(match[i], b);
+        if (isQueryStart(i + 1)) analyzeQuery(i + 1, m, scope + ' › 子查詢', false);
+        else parseFrom(i + 1, m, scope);
+        let j = Math.min(match[i] + 1, b);
+        const al = readAlias(j, b);
+        i = skipToBoundary(al.j, b); continue;
+      }
+      if (t.t === 'id' || t.t === 'qid') {
+        const parts = [t]; let j = i + 1;
+        while (toks[j] && toks[j].t === 'dot' && toks[j + 1] && (toks[j + 1].t === 'id' || toks[j + 1].t === 'qid') && j + 1 < b) { parts.push(toks[j + 1]); j += 2; }
+        let isFunc = false;
+        if (toks[j] && toks[j].t === 'lp' && j < b) {
+          isFunc = true; const m = Math.min(match[j], b);
+          if (isQueryStart(j + 1)) analyzeQuery(j + 1, m, scope + ' › 子查詢', false);
+          j = match[j] + 1;
+        }
+        while (toks[j] && toks[j].t === 'op' && toks[j].v === '@' && j + 1 < b) j += 2;   // dblink
+        const al = readAlias(j, b);
+        const lastTok = al.alias ? toks[Math.max(al.j - 1, i)] : toks[Math.max(j - 1, i)];
+        addTable(parts, al.alias, scope, t.ln, lastTok.ln2, isFunc);
+        i = skipToBoundary(al.j, b); continue;
+      }
+      i++;
+    }
+  }
+
+  function analyzeBranch(s, e, scope, wantCols) {
+    while (e > s && toks[e - 1].t === 'semi') e--;
+    if (e <= s) return;
+    if (toks[s].t === 'lp' && match[s] === e - 1) { analyzeQuery(s + 1, e - 1, scope, wantCols); return; }
+    const cl = findClauses(s, e);
+    if (!cl.select) return;
+    const selA = cl.select.a;
+    const selB = cl.from ? cl.from.kw : Math.min.apply(null, Object.keys(cl).filter(k => k !== 'select' && cl[k].kw > cl.select.kw).map(k => cl[k].kw).concat([e]));
+    if (wantCols) parseColumns(selA, selB, scope);
+    scanSubqueries(selA, selB, scope);
+    if (cl.from) parseFrom(cl.from.a, cl.from.b, scope);
+    if (cl.where) { addConds(cl.where.a, cl.where.b, 'WHERE', scope); scanSubqueries(cl.where.a, cl.where.b, scope); }
+    if (cl.having) { addConds(cl.having.a, cl.having.b, 'HAVING', scope); scanSubqueries(cl.having.a, cl.having.b, scope); }
+    if (cl.start) scanSubqueries(cl.start.a, cl.start.b, scope);
+    if (cl.connect) scanSubqueries(cl.connect.a, cl.connect.b, scope);
+  }
+
+  function analyzeQuery(s, e, scope, wantCols) {
+    while (e > s && toks[e - 1].t === 'semi') e--;
+    if (e <= s) return;
+    if (toks[s].t === 'id' && toks[s].u === 'WITH') {
+      const w = parseWith(s + 1, e);
+      w.defs.forEach(d => cteNames.add(d.name.toUpperCase()));
+      w.defs.forEach(d => analyzeQuery(d.bs, d.be, scope + ' › 內嵌CTE ' + d.name, false));
+      analyzeQuery(w.mainStart, e, scope, wantCols);
+      return;
+    }
+    const parts = splitSetOps(s, e);
+    parts.forEach((p, idx) => {
+      const sc = idx === 0 ? scope : (scope === '主查詢' ? '' : scope + ' / ') + 'UNION分支' + (idx + 1);
+      analyzeBranch(p.s, p.e, sc, wantCols && idx === 0);
+    });
+  }
+
+  /* ----- 進入點：找第一個語句與 WITH ----- */
+  let end = toks.length;
+  const semiIdx = (() => { let i = 0; while (i < toks.length) { if (toks[i].t === 'lp') { i = match[i] + 1; continue; } if (toks[i].t === 'semi') return i; i++; } return -1; })();
+  if (semiIdx >= 0) {
+    end = semiIdx;
+    if (toks.slice(semiIdx + 1).some(t => t.t !== 'semi' && !(t.t === 'op' && t.v === '/'))) warnings.push('檔案內含多個語句，僅解析第一個語句（第一個分號之前）。');
+  }
+  if (end === 0) return { ctes: [], warnings: ['沒有可解析的 SQL 內容。'], cteCount: 0 };
+
+  let w = -1;
+  { let i = 0; while (i < end) { if (toks[i].t === 'lp') { i = match[i] + 1; continue; } if (toks[i].t === 'id' && toks[i].u === 'WITH') { w = i; break; } if (toks[i].t === 'id' && toks[i].u === 'SELECT') break; i++; } }
+
+  let mainStart = 0;
+  if (w >= 0) {
+    if (w > 0) warnings.push('WITH 之前有其他語句（如 INSERT / CREATE），該部分已略過，只解析 WITH 之後的內容。');
+    const pw = parseWith(w + 1, end);
+    pw.defs.forEach(d => cteNames.add(d.name.toUpperCase()));
+    if (!pw.defs.length) warnings.push('找到 WITH，但無法辨識 CTE 定義，請檢查語法。');
+    pw.defs.forEach(d => {
+      cur = { name: d.name, kind: 'CTE', declCols: d.decl, comment: '', columns: [], tables: [], conds: [], refs: [], warnings: [], key: 'CTE|' + d.name, startLine: d.nameTok.ln };
+      ctes.push(cur);
+      // CTE 備註：名稱行至「(」行的同行註解 + 名稱上方註解 + 「(」之後到第一個 token 之間的獨立註解行
+      const lpTok = toks[d.lp];
+      let cm = claim(d.nameTok.ln, lpTok.ln2);
+      if (d.bs < d.be) {
+        const firstLn = toks[d.bs].ln;
+        const extra = claim(lpTok.ln2 + 1, firstLn - 1, { noAbove: true, standaloneOnly: true });
+        if (extra) cm = (cm ? cm + ' ' : '') + extra;
+      }
+      cur.comment = cm;
+      analyzeQuery(d.bs, d.be, '主查詢', true);
+    });
+    mainStart = pw.mainStart;
+  }
+  if (mainStart < end) {
+    cur = { name: 'MAIN', kind: 'MAIN', declCols: [], comment: '', columns: [], tables: [], conds: [], refs: [], warnings: [], key: 'CTE|MAIN', startLine: toks[mainStart].ln };
+    cur.comment = claim(toks[mainStart].ln, toks[mainStart].ln, { noInline: true });
+    ctes.push(cur);
+    analyzeQuery(mainStart, end, '主查詢', true);
+  }
+
+  /* ----- 後處理：宣告欄位名、* 展開、警告 ----- */
+  const byName = {};
+  ctes.forEach(c => { byName[c.name.toUpperCase()] = c; });
+  ctes.forEach(c => {
+    if (c.declCols.length) c.columns.forEach((col, i) => { if (c.declCols[i]) { col.name = c.declCols[i]; col.unnamed = false; } });
+    // 展開 SELECT * / X.*（來源為 CTE 時）
+    const out = [];
+    c.columns.forEach(col => {
+      if (!col.star) { out.push(col); return; }
+      const mainTabs = c.tables.filter(t => t.scope.indexOf('子查詢') < 0 && t.scope.indexOf('內嵌CTE') < 0);
+      const cand = col.starAlias ? mainTabs.filter(t => (t.alias && t.alias.toUpperCase() === col.starAlias.toUpperCase()) || (!t.alias && t.name.toUpperCase() === col.starAlias.toUpperCase())) : mainTabs;
+      const allCte = cand.length > 0 && cand.every(t => t.kind === 'CTE' && byName[t.name.toUpperCase()]);
+      if (!allCte) {
+        c.warnings.push('使用了 ' + col.name + '，來源為實體資料表，無法得知實際欄位，請於字典或手動補充。');
+        out.push(col); return;
+      }
+      cand.forEach(t => {
+        const src = byName[t.name.toUpperCase()];
+        src.columns.forEach(sc => {
+          out.push({ name: sc.name, expr: (t.alias || t.name) + '.' + sc.name + '（SELECT * 展開）', ref: { alias: t.alias || t.name, col: sc.name }, star: false, scope: col.scope, comment: '', key: mkKey(c.name + '|C|' + sc.name), viaStar: true });
+        });
+      });
+    });
+    c.columns = out;
+    c.columns.forEach(col => { if (col.unnamed) c.warnings.push('第 ' + (c.columns.indexOf(col) + 1) + ' 個欄位為運算式且沒有別名，欄位名稱以「(運算式N)」暫代。'); });
+    c.refs = c.refs.filter(r => r !== c.name.toUpperCase() || c.kind === 'CTE');
+    c.refNames = c.refs.map(r => (byName[r] ? byName[r].name : r));
+  });
+  ctes.forEach(c => c.warnings.forEach(wm => warnings.push('[' + c.name + '] ' + wm)));
+  return { ctes, warnings, cteCount: ctes.filter(c => c.kind === 'CTE').length };
+}
+
+/* ---------- 字典 ---------- */
+function parseDelim(text) {
+  const delim = text.indexOf('\t') >= 0 ? '\t' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if (c === '"' && cell === '') { q = true; continue; }
+    if (c === delim) { row.push(cell); cell = ''; continue; }
+    if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; continue; }
+    cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(x => x.trim())).filter(r => r.some(x => x !== ''));
+}
+
+function parseDict(text) {
+  const rows = parseDelim(String(text || '').replace(/^\uFEFF/, ''));
+  const out = [];
+  rows.forEach((r, idx) => {
+    if (idx === 0 && /^(OWNER|DBNAME|DB|SCHEMA|TABLE_OWNER|TABLE_NAME|TABLE)$/i.test(r[0])) return;
+    let owner = '', table = '', column = '', comment = '';
+    if (r.length >= 4) { owner = r[0]; table = r[1]; column = r[2]; comment = r.slice(3).join(' '); }
+    else if (r.length === 3) { owner = r[0]; table = r[1]; comment = r[2]; }
+    else if (r.length === 2) { table = r[0]; comment = r[1]; }
+    else return;
+    if (!table || !comment) return;
+    owner = owner.toUpperCase(); table = table.toUpperCase(); column = column.toUpperCase();
+    if (column) out.push({ key: 'C|' + owner + '.' + table + '.' + column, kind: 'C', owner, table, column, comment });
+    else out.push({ key: 'T|' + owner + '.' + table, kind: 'T', owner, table, column: '', comment });
+  });
+  return out;
+}
+
+function buildDictIndex(records) {
+  const d = { tbl: {}, tblN: {}, col: {}, colN: {}, count: 0 };
+  (records || []).forEach(r => {
+    d.count++;
+    if (r.kind === 'T') { if (r.owner) d.tbl[r.owner + '.' + r.table] = r.comment; d.tblN[r.table] = r.comment; }
+    else { if (r.owner) d.col[r.owner + '.' + r.table + '.' + r.column] = r.comment; d.colN[r.table + '.' + r.column] = r.comment; }
+  });
+  return d;
+}
+
+/* ---------- 備註整合：手動 > SQL 註解 > 字典 ---------- */
+function resolve(result, dict, notes) {
+  dict = dict || buildDictIndex([]);
+  notes = notes || {};
+  const byName = {};
+  result.ctes.forEach(c => { byName[c.name.toUpperCase()] = c; });
+  const pick = (key, sql, auto) => {
+    const m = notes[key];
+    if (m !== undefined && m !== null && m !== '') return { t: m, s: 'manual' };
+    if (sql) return { t: sql, s: 'sql' };
+    if (auto) return { t: auto, s: 'dict' };
+    return { t: '', s: '' };
+  };
+  const lookupCol = (c, alias, colName) => {
+    const A = (alias || '').toUpperCase(), COL = String(colName).toUpperCase();
+    const cands = c.tables.filter(t => !A || (t.alias && t.alias.toUpperCase() === A) || t.name.toUpperCase() === A || t.full.toUpperCase() === A);
+    for (const t of cands) {
+      if (t.kind === 'CTE') {
+        const o = byName[t.name.toUpperCase()];
+        const oc = o && o.columns.find(x => String(x.name).toUpperCase() === COL);
+        if (oc && oc.remark) return oc.remark;
+      } else if (t.kind === 'TABLE') {
+        const r = (t.owner && dict.col[t.owner.toUpperCase() + '.' + t.name.toUpperCase() + '.' + COL]) || dict.colN[t.name.toUpperCase() + '.' + COL];
+        if (r) return r;
+      }
+    }
+    return '';
+  };
+  result.ctes.forEach(c => {
+    const cm = pick(c.key, c.comment, '');
+    c.remark = cm.t; c.remarkSrc = cm.s;
+    c.tables.forEach(t => {
+      let auto = '';
+      if (t.kind === 'CTE') { const o = byName[t.name.toUpperCase()]; auto = o ? (o.remark || '') : ''; }
+      else if (t.kind === 'TABLE') auto = (t.owner && dict.tbl[t.owner.toUpperCase() + '.' + t.name.toUpperCase()]) || dict.tblN[t.name.toUpperCase()] || '';
+      const p = pick(t.key, t.comment, auto); t.remark = p.t; t.src = p.s;
+    });
+    c.columns.forEach(col => {
+      const auto = col.ref ? lookupCol(c, col.ref.alias, col.ref.col) : '';
+      const p = pick(col.key, col.comment, auto); col.remark = p.t; col.src = p.s;
+    });
+    c.conds.forEach(cd => {
+      const seen = {}, parts = [];
+      const re = /([A-Za-z_][\w$#]*)\.([A-Za-z_][\w$#]*)/g; let m;
+      const textNoStr = cd.text.replace(/'(?:[^']|'')*'/g, "''");
+      while ((m = re.exec(textNoStr))) {
+        const k = (m[1] + '.' + m[2]).toUpperCase(); if (seen[k]) continue; seen[k] = 1;
+        const r = lookupCol(c, m[1], m[2]); if (r) parts.push(m[2].toUpperCase() + '：' + r);
+      }
+      const p = pick(cd.key, cd.comment, parts.join('；')); cd.remark = p.t; cd.src = p.s;
+    });
+  });
+  return result;
+}
+
+/* ---------- XLSX（不依賴任何函式庫） ---------- */
+const CRC_T = (function () { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function utf8(s) { return new TextEncoder().encode(s); }
+
+function zipStore(files) {
+  const now = new Date();
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const chunks = [], central = []; let offset = 0;
+  files.forEach(f => {
+    const name = utf8(f.name), data = typeof f.data === 'string' ? utf8(f.data) : f.data, crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    chunks.push(new Uint8Array(lh.buffer), name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+    ch.setUint16(30, 0, true); ch.setUint16(32, 0, true); ch.setUint16(34, 0, true); ch.setUint16(36, 0, true); ch.setUint32(38, 0, true); ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + data.length;
+  });
+  const cdSize = central.reduce((a, b) => a + b.length, 0);
+  const eo = new DataView(new ArrayBuffer(22));
+  eo.setUint32(0, 0x06054b50, true); eo.setUint16(4, 0, true); eo.setUint16(6, 0, true);
+  eo.setUint16(8, files.length, true); eo.setUint16(10, files.length, true); eo.setUint32(12, cdSize, true); eo.setUint32(16, offset, true); eo.setUint16(20, 0, true);
+  const all = chunks.concat(central, [new Uint8Array(eo.buffer)]);
+  const total = all.reduce((a, b) => a + b.length, 0), out = new Uint8Array(total); let p = 0;
+  all.forEach(a => { out.set(a, p); p += a.length; });
+  return out;
+}
+
+const xesc = (s) => String(s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function colL(n) { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+
+const ST = { def: 0, title: 1, head: 2, body: 3, sect: 4, note: 5, link: 6, ctr: 7, label: 8 };
+
+function stylesXml() {
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="6">' +
+    '<font><sz val="11"/><name val="Microsoft JhengHei"/></font>' +
+    '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/></font>' +
+    '<font><b/><sz val="11"/><name val="Microsoft JhengHei"/></font>' +
+    '<font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/></font>' +
+    '<font><i/><sz val="10"/><color rgb="FF7F7F7F"/><name val="Microsoft JhengHei"/></font>' +
+    '<font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Microsoft JhengHei"/></font>' +
+    '</fonts>' +
+    '<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF7A1424"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFC9A227"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFFBF3D9"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+    '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
+    '<border><left style="thin"><color rgb="FFD0C0A0"/></left><right style="thin"><color rgb="FFD0C0A0"/></right><top style="thin"><color rgb="FFD0C0A0"/></top><bottom style="thin"><color rgb="FFD0C0A0"/></bottom><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="9">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="3" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+    '<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+}
+
+function sheetXml(sh, selected) {
+  const rows = sh.rows || [];
+  let maxC = 0;
+  rows.forEach(r => { if (r.length > maxC) maxC = r.length; });
+  let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
+  x += '<dimension ref="A1:' + colL(Math.max(0, maxC - 1)) + Math.max(1, rows.length) + '"/>';
+  x += '<sheetViews><sheetView showGridLines="0"' + (selected ? ' tabSelected="1"' : '') + ' workbookViewId="0">';
+  if (sh.freeze) x += '<pane ySplit="' + sh.freeze + '" topLeftCell="A' + (sh.freeze + 1) + '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A' + (sh.freeze + 1) + '" sqref="A' + (sh.freeze + 1) + '"/>';
+  x += '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/>';
+  if (sh.cols && sh.cols.length) { x += '<cols>'; sh.cols.forEach((w, i) => { x += '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }); x += '</cols>'; }
+  x += '<sheetData>';
+  rows.forEach((r, ri) => {
+    let rx = '<row r="' + (ri + 1) + '"' + (r.ht ? ' ht="' + r.ht + '" customHeight="1"' : '') + '>';
+    r.forEach((cell, ci) => {
+      if (cell === null || cell === undefined) return;
+      const o = (typeof cell === 'object') ? cell : { v: cell, s: ST.body };
+      const ref = colL(ci) + (ri + 1);
+      const s = o.s === undefined ? 0 : o.s;
+      if (o.v === null || o.v === undefined || o.v === '') rx += '<c r="' + ref + '" s="' + s + '"/>';
+      else if (typeof o.v === 'number' && isFinite(o.v)) rx += '<c r="' + ref + '" s="' + s + '"><v>' + o.v + '</v></c>';
+      else rx += '<c r="' + ref + '" s="' + s + '" t="inlineStr"><is><t xml:space="preserve">' + xesc(String(o.v).slice(0, 32000)) + '</t></is></c>';
+    });
+    x += rx + '</row>';
+  });
+  x += '</sheetData>';
+  if (sh.filter) x += '<autoFilter ref="' + sh.filter + '"/>';
+  if (sh.merges && sh.merges.length) { x += '<mergeCells count="' + sh.merges.length + '">'; sh.merges.forEach(m => { x += '<mergeCell ref="' + m + '"/>'; }); x += '</mergeCells>'; }
+  if (sh.links && sh.links.length) { x += '<hyperlinks>'; sh.links.forEach(l => { x += '<hyperlink ref="' + l.ref + '" location="' + xesc(l.loc) + '" display="' + xesc(l.display || '') + '"/>'; }); x += '</hyperlinks>'; }
+  x += '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToHeight="0"/>';
+  x += '</worksheet>';
+  return x;
+}
+
+function safeSheetNames(names) {
+  const used = new Set(); const out = [];
+  names.forEach(nm => {
+    let base = String(nm).replace(/[\\\/\?\*\[\]:]/g, '_').replace(/^'+|'+$/g, '').trim() || 'Sheet';
+    base = base.slice(0, 31);
+    let cand = base, k = 2;
+    while (used.has(cand.toLowerCase()) || cand.toLowerCase() === 'history') {
+      const suf = '_' + k++; cand = base.slice(0, 31 - suf.length) + suf;
+    }
+    used.add(cand.toLowerCase()); out.push(cand);
+  });
+  return out;
+}
+
+function buildXlsx(sheets) {
+  const files = [];
+  const names = safeSheetNames(sheets.map(s => s.name));
+  files.push({ name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' });
+  files.push({ name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' });
+  files.push({ name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>' +
+    sheets.map((s, i) => '<sheet name="' + xesc(names[i]) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>' });
+  files.push({ name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') +
+    '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' });
+  files.push({ name: 'xl/styles.xml', data: stylesXml() });
+  sheets.forEach((s, i) => files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: sheetXml(s, i === 0) }));
+  return zipStore(files);
+}
+
+/* ---------- 把解析結果轉成工作頁（每個 CTE 一頁） ---------- */
+const SRC_TXT = { manual: '手動', sql: 'SQL註解', dict: '字典', '': '' };
+
+function toSheets(result, opts, title) {
+  opts = opts || {};
+  const ctes = result.ctes;
+  const names = safeSheetNames([].concat(opts.overview !== false ? ['總覽'] : [], ctes.map(c => c.kind === 'MAIN' ? '最終查詢' : c.name), opts.flat ? ['扁平總表'] : []));
+  let ni = 0;
+  const ovName = opts.overview !== false ? names[ni++] : null;
+  const cteNames = ctes.map(() => names[ni++]);
+  const flatName = opts.flat ? names[ni++] : null;
+  const sheets = [];
+  const fill = (text, style, n) => { const r = [{ v: text, s: style }]; for (let i = 1; i < n; i++) r.push({ v: '', s: style }); return r; };
+  const phys = (c) => { const seen = {}; c.tables.filter(t => t.kind === 'TABLE').forEach(t => { seen[t.full] = 1; }); return Object.keys(seen); };
+
+  if (ovName) {
+    const rows = [], merges = [], links = [];
+    rows.push(fill(title || 'SQL CTE 解析總覽', ST.title, 9)); rows[0].ht = 28; merges.push('A1:I1');
+    rows.push([{ v: '產出時間：' + new Date().toLocaleString('zh-TW', { hour12: false }) + '　CTE 數：' + result.cteCount + '（另含最終查詢 MAIN）', s: ST.note }]);
+    rows.push([]);
+    rows.push(['序號', 'CTE 名稱（點擊前往）', '類型', 'CTE 備註', '欄位數', '資料表數', '條件數', '引用的 CTE', '使用的實體資料表'].map(h => ({ v: h, s: ST.head })));
+    ctes.forEach((c, i) => {
+      const r = rows.length + 1;
+      rows.push([
+        { v: i + 1, s: ST.ctr }, { v: c.name, s: ST.link }, { v: c.kind === 'MAIN' ? '最終查詢' : 'CTE', s: ST.ctr }, c.remark || '',
+        { v: c.columns.length, s: ST.ctr }, { v: c.tables.length, s: ST.ctr }, { v: c.conds.length, s: ST.ctr },
+        (c.refNames || []).join('、'), phys(c).join('\n')
+      ]);
+      links.push({ ref: 'B' + r, loc: "'" + cteNames[i].replace(/'/g, "''") + "'!A1", display: c.name });
+    });
+    if (result.warnings.length) {
+      rows.push([]);
+      rows.push(fill('解析提醒', ST.sect, 9)); merges.push('A' + rows.length + ':I' + rows.length);
+      result.warnings.forEach(w => { rows.push([{ v: w, s: ST.body }].concat(new Array(8).fill({ v: '', s: ST.body }))); merges.push('A' + rows.length + ':I' + rows.length); });
+    }
+    sheets.push({ name: ovName, rows, merges, links, cols: [8, 30, 10, 40, 9, 10, 9, 30, 40], freeze: 4 });
+  }
+
+  ctes.forEach((c, i) => {
+    const rows = [], merges = [];
+    const N = 6;
+    rows.push(fill((c.kind === 'MAIN' ? '最終查詢 MAIN' : 'CTE：' + c.name), ST.title, N)); rows[0].ht = 28; merges.push('A1:F1');
+    rows.push([{ v: '備註', s: ST.label }, { v: c.remark || '', s: ST.body }, ...new Array(4).fill({ v: '', s: ST.body })]); merges.push('B2:F2');
+    const pn = phys(c);
+    rows.push([{ v: '資料來源', s: ST.label }, { v: '引用 CTE：' + ((c.refNames || []).join('、') || '無') + '　／　實體資料表：' + (pn.length ? pn.length + ' 個' : '無'), s: ST.body }, ...new Array(4).fill({ v: '', s: ST.body })]); merges.push('B3:F3');
+    rows.push([]);
+    // 欄位
+    rows.push(fill('一、欄位（' + c.columns.length + '）', ST.sect, N)); merges.push('A' + rows.length + ':F' + rows.length);
+    rows.push(['序號', '欄位名稱', '欄位備註', '欄位運算式／來源', '備註來源', ''].map(h => ({ v: h, s: ST.head })));
+    if (!c.columns.length) rows.push([{ v: '', s: ST.ctr }, { v: '（無欄位）', s: ST.body }]);
+    c.columns.forEach((col, k) => rows.push([{ v: k + 1, s: ST.ctr }, col.name, col.remark || '', col.expr, { v: SRC_TXT[col.src] || '', s: ST.ctr }]));
+    rows.push([]);
+    // 資料表
+    rows.push(fill('二、使用資料表（' + c.tables.length + '）', ST.sect, N)); merges.push('A' + rows.length + ':F' + rows.length);
+    rows.push(['序號', '使用實體資料表（DBNAME.TABLENAME）', '資料表備註', '別名', '類型', '所在層級'].map(h => ({ v: h, s: ST.head })));
+    if (!c.tables.length) rows.push([{ v: '', s: ST.ctr }, { v: '（無）', s: ST.body }]);
+    c.tables.forEach((t, k) => rows.push([{ v: k + 1, s: ST.ctr }, t.full, t.remark || '', t.alias, { v: t.kind === 'CTE' ? '引用CTE' : (t.kind === 'FUNC' ? '表函式' : '實體表'), s: ST.ctr }, t.scope]));
+    rows.push([]);
+    // 條件
+    rows.push(fill('三、WHERE 條件（' + c.conds.length + '）', ST.sect, N)); merges.push('A' + rows.length + ':F' + rows.length);
+    rows.push(['序號', 'WHERE 條件', 'WHERE 條件備註', '條件類型', '與上一條件', '所在層級'].map(h => ({ v: h, s: ST.head })));
+    if (!c.conds.length) rows.push([{ v: '', s: ST.ctr }, { v: '（無條件）', s: ST.body }]);
+    c.conds.forEach((cd, k) => rows.push([{ v: k + 1, s: ST.ctr }, cd.text, cd.remark || '', { v: cd.type, s: ST.ctr }, { v: cd.conn, s: ST.ctr }, cd.scope]));
+    sheets.push({ name: cteNames[i], rows, merges, cols: [8, 42, 40, 44, 16, 22] });
+  });
+
+  if (flatName) {
+    const rows = [['CTE 名稱', '區塊', '序號', '名稱／條件', '備註', '運算式／別名／類型', '所在層級'].map(h => ({ v: h, s: ST.head }))];
+    ctes.forEach(c => {
+      c.columns.forEach((col, k) => rows.push([c.name, { v: '欄位', s: ST.ctr }, { v: k + 1, s: ST.ctr }, col.name, col.remark || '', col.expr, col.scope]));
+      c.tables.forEach((t, k) => rows.push([c.name, { v: '資料表', s: ST.ctr }, { v: k + 1, s: ST.ctr }, t.full, t.remark || '', (t.alias ? t.alias + '／' : '') + (t.kind === 'CTE' ? '引用CTE' : '實體表'), t.scope]));
+      c.conds.forEach((cd, k) => rows.push([c.name, { v: 'WHERE條件', s: ST.ctr }, { v: k + 1, s: ST.ctr }, cd.text, cd.remark || '', cd.type + (cd.conn ? '／' + cd.conn : ''), cd.scope]));
+    });
+    sheets.push({ name: flatName, rows, cols: [22, 12, 8, 46, 40, 40, 22], freeze: 1, filter: 'A1:G' + Math.max(1, rows.length) });
+  }
+  return sheets;
+}
+
+function toCSV(result) {
+  const q = (v) => '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['CTE名稱', '區塊', '序號', '名稱/條件', '備註', '運算式/別名/類型', '所在層級'].map(q).join(',')];
+  result.ctes.forEach(c => {
+    c.columns.forEach((x, k) => lines.push([c.name, '欄位', k + 1, x.name, x.remark, x.expr, x.scope].map(q).join(',')));
+    c.tables.forEach((t, k) => lines.push([c.name, '資料表', k + 1, t.full, t.remark, t.alias + '/' + t.kind, t.scope].map(q).join(',')));
+    c.conds.forEach((d, k) => lines.push([c.name, 'WHERE條件', k + 1, d.text, d.remark, d.type, d.scope].map(q).join(',')));
+  });
+  return '\uFEFF' + lines.join('\r\n');
+}
+
+return { tokenize, parse, parseDict, buildDictIndex, resolve, toSheets, buildXlsx, toCSV, crc32, safeSheetNames };
+})();
+/* ===================== CORE:END ===================== */
+
+/* ===================== UI ===================== */
+(function () {
+'use strict';
+const APP = { name: 'SQL CTE 解析與欄位說明匯出工具', dbName: 'bot-cte-parser', dbVersion: 1 };
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (n) => String(n).padStart(2, '0');
+const nowStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const ymd = () => { const d = new Date(); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()); };
+const fmtN = (n) => Number(n || 0).toLocaleString('en-US');
+
+/* ---------- 範例資料 ---------- */
+const SAMPLE_SQL = `-- 國內企金壓力測試：客戶暴險彙總
+WITH
+-- 取得本期有效企業客戶
+CUST_BASE AS (
+  SELECT A.CUST_ID,            -- 客戶統編
+         A.CUST_NAME,          -- 客戶名稱
+         A.INDUSTRY_CD,        -- 行業別代碼
+         B.PUBFLAG             -- 公發別
+  FROM   DWDB.CM_CUST_MST A    -- 客戶主檔
+  LEFT JOIN DWDB.CM_CUST_EXT B ON A.CUST_ID = B.CUST_ID   -- 客戶延伸檔
+  WHERE  A.DATA_DT = DATE '2026-12-31'    -- 資料日期
+    AND  A.CUST_STATUS IN ('1','2')       -- 有效客戶
+    AND  A.CUST_TYPE = 'C'                -- 企業戶
+),
+/* 放款暴險額彙總 */
+LOAN_EAD AS (
+  SELECT L.CUST_ID,
+         SUM(L.BAL_AMT)/1000000 AS EAD_MM,  -- 暴險額(百萬)
+         COUNT(*) AS LOAN_CNT               -- 授信筆數
+  FROM DWDB.LN_LOAN_BAL L   -- 放款餘額檔
+  WHERE L.DATA_DT = DATE '2026-12-31'
+    AND L.BAL_AMT BETWEEN 1 AND 99999999999   -- 餘額範圍
+    AND L.CUST_ID IN (SELECT S.CUST_ID FROM DWDB.CM_CUST_MST S WHERE S.CUST_TYPE='C')  -- 僅企業戶
+  GROUP BY L.CUST_ID
+  HAVING SUM(L.BAL_AMT) > 0
+),
+-- 保證與票券暴險
+OTHER_EAD AS (
+  SELECT G.CUST_ID, G.GUAR_AMT/1000000 AS EAD_MM, 0 AS LOAN_CNT
+  FROM DWDB.GU_GUAR_BAL G
+  WHERE G.DATA_DT = DATE '2026-12-31'
+  UNION ALL
+  SELECT P.CUST_ID, P.CP_AMT/1000000, 0
+  FROM DWDB.CP_PAPER_BAL P
+  WHERE P.DATA_DT = DATE '2026-12-31' AND (P.STATUS = 'A' OR P.STATUS = 'B')
+),
+ALL_EAD (CUST_ID, EAD_MM, LOAN_CNT) AS (
+  SELECT CUST_ID, EAD_MM, LOAN_CNT FROM LOAN_EAD
+  UNION ALL
+  SELECT CUST_ID, EAD_MM, LOAN_CNT FROM OTHER_EAD
+),
+PD_JOIN AS (
+  SELECT C.CUST_ID, C.CUST_NAME,
+         CASE WHEN C.PUBFLAG = 'Y' AND C.INDUSTRY_CD LIKE 'F%' THEN '公發營建'
+              WHEN C.PUBFLAG = 'Y' THEN '公發其他' ELSE '非公發' END AS GRP,   -- 分群
+         SUM(E.EAD_MM) AS EAD_MM,
+         T.PD
+  FROM CUST_BASE C, ALL_EAD E, DWDB.PD_TBL T
+  WHERE C.CUST_ID = E.CUST_ID
+    AND C.CUST_ID = T.CUST_ID(+)
+    AND T.RATING_GRADE >= 'B'
+  GROUP BY C.CUST_ID, C.CUST_NAME, C.PUBFLAG, C.INDUSTRY_CD, T.PD
+)
+SELECT * FROM PD_JOIN P
+WHERE P.EAD_MM > 100;
+`;
+const SAMPLE_DICT = `OWNER\tTABLE_NAME\tCOLUMN_NAME\tCOMMENTS
+DWDB\tCM_CUST_MST\t客戶主檔
+DWDB\tCM_CUST_EXT\t客戶延伸檔
+DWDB\tLN_LOAN_BAL\t放款餘額檔
+DWDB\tGU_GUAR_BAL\t保證餘額檔
+DWDB\tCP_PAPER_BAL\t商業本票餘額檔
+DWDB\tPD_TBL\t違約機率對照表
+DWDB\tCM_CUST_MST\tCUST_ID\t客戶統編
+DWDB\tCM_CUST_MST\tCUST_NAME\t客戶名稱
+DWDB\tCM_CUST_MST\tINDUSTRY_CD\t行業別代碼
+DWDB\tCM_CUST_MST\tCUST_STATUS\t客戶狀態（1:正常 2:觀察）
+DWDB\tCM_CUST_EXT\tPUBFLAG\t公開發行別（Y:公發）
+DWDB\tPD_TBL\tPD\t違約機率
+DWDB\tPD_TBL\tRATING_GRADE\t信用評等等級
+DWDB\tLN_LOAN_BAL\tBAL_AMT\t放款餘額（元）
+DWDB\tGU_GUAR_BAL\tGUAR_AMT\t保證金額（元）
+DWDB\tCP_PAPER_BAL\tCP_AMT\t票券金額（元）
+`;
+
+/* ---------- IndexedDB ---------- */
+const DB = (function () {
+  let db = null;
+  function open() {
+    return new Promise((res, rej) => {
+      if (!window.indexedDB) { rej(new Error('此瀏覽器不支援 IndexedDB')); return; }
+      const rq = indexedDB.open(APP.dbName, APP.dbVersion);
+      rq.onupgradeneeded = () => {
+        const d = rq.result;
+        if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id', autoIncrement: true });
+        if (!d.objectStoreNames.contains('dict')) d.createObjectStore('dict', { keyPath: 'key' });
+        if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'k' });
+      };
+      rq.onsuccess = () => { db = rq.result; res(db); };
+      rq.onerror = () => rej(rq.error || new Error('開啟資料庫失敗'));
+      rq.onblocked = () => rej(new Error('資料庫被其他分頁佔用，請關閉其他分頁後重新整理'));
+    });
+  }
+  const run = (store, mode, fn) => new Promise((res, rej) => {
+    const t = db.transaction(store, mode); const st = t.objectStore(store); let r;
+    try { r = fn(st); } catch (e) { rej(e); return; }
+    t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+  return {
+    open,
+    get: (s, k) => run(s, 'readonly', st => st.get(k)),
+    all: (s) => run(s, 'readonly', st => st.getAll()),
+    put: (s, v) => run(s, 'readwrite', st => st.put(v)),
+    del: (s, k) => run(s, 'readwrite', st => st.delete(k)),
+    clear: (s) => run(s, 'readwrite', st => st.clear()),
+    putMany: (s, arr) => run(s, 'readwrite', st => { arr.forEach(v => st.put(v)); return null; })
+  };
+})();
+
+/* ---------- 狀態 ---------- */
+const S = {
+  page: 'parse', sql: '', fileName: '', encoding: 'auto', buf: null,
+  projectId: null, projectName: '', notes: {}, result: null, tab: 'ov', filter: '',
+  dict: Core.buildDictIndex([]), dictRecs: [], dictFilter: '',
+  opts: { overview: true, flat: true }
+};
+
+/* ---------- 共用 UI ---------- */
+function toast(msg) {
+  const box = $('#toast'); const d = document.createElement('div'); d.textContent = msg; box.appendChild(d);
+  setTimeout(() => d.remove(), 3200);
+}
+let modalCancel = null;
+function closeModal() { const m = document.querySelector('.modal-wrap'); if (m) m.remove(); if (modalCancel) { const f = modalCancel; modalCancel = null; f(); } }
+function modal(html) {
+  closeModal();
+  const w = document.createElement('div'); w.className = 'modal-wrap';
+  w.innerHTML = '<div class="modal">' + html + '</div>';
+  w.addEventListener('mousedown', e => { if (e.target === w) closeModal(); });
+  document.body.appendChild(w); return w;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+function confirmBox(msg, okText) {
+  return new Promise(res => {
+    const w = modal('<h3>請確認</h3><p>' + esc(msg) + '</p><div class="row end"><button type="button" class="btn" data-r="0">取消</button><button type="button" class="btn pri" data-r="1">' + esc(okText || '確定') + '</button></div>');
+    modalCancel = () => res(false);
+    w.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { modalCancel = null; closeModal(); res(b.dataset.r === '1'); } });
+  });
+}
+function promptBox(title, val) {
+  return new Promise(res => {
+    const w = modal('<h3>' + esc(title) + '</h3><input type="text" id="pv" value="' + esc(val || '') + '"><div class="row end"><button type="button" class="btn" data-r="0">取消</button><button type="button" class="btn pri" data-r="1">確定</button></div>');
+    modalCancel = () => res(null);
+    const inp = $('#pv', w); inp.focus(); inp.select();
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { modalCancel = null; closeModal(); res(inp.value.trim()); } });
+    w.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { const v = inp.value.trim(); modalCancel = null; closeModal(); res(b.dataset.r === '1' ? v : null); } });
+  });
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const safeName = (s) => String(s || '').replace(/[\\\/:*?"<>|]/g, '_').trim();
+
+/* ---------- 檔案與編碼 ---------- */
+function decodeBuf(buf, enc) {
+  let e = enc;
+  if (e === 'auto') {
+    try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(buf), enc: 'utf-8' }; } catch (_) { e = 'big5'; }
+  }
+  return { text: new TextDecoder(e).decode(buf), enc: e };
+}
+function readFileBuf(file) {
+  return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error); fr.readAsArrayBuffer(file); });
+}
+async function handleSqlFile(file) {
+  if (!file) return;
+  if (file.size > 20 * 1024 * 1024) { toast('檔案過大（上限 20MB）'); return; }
+  S.buf = await readFileBuf(file);
+  S.fileName = file.name; S.projectId = null; S.notes = {}; S.result = null;
+  S.projectName = file.name.replace(/\.[^.]+$/, '');
+  const d = decodeBuf(S.buf, S.encoding);
+  S.sql = d.text;
+  toast('已載入 ' + file.name + '（編碼 ' + d.enc.toUpperCase() + '）');
+  render();
+}
+
+/* ---------- 專案儲存 ---------- */
+async function saveProject() {
+  if (!S.sql.trim()) return;
+  const rec = { name: S.projectName || S.fileName || ('未命名 ' + nowStr()), sql: S.sql, fileName: S.fileName, encoding: S.encoding, notes: S.notes, updatedAt: new Date().toISOString() };
+  if (S.projectId) rec.id = S.projectId;
+  const id = await DB.put('projects', rec);
+  S.projectId = id; S.projectName = rec.name;
+  await DB.put('meta', { k: 'lastProject', v: id });
+}
+let saveTimer = null;
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveProject().catch(e => toast('儲存失敗：' + e.message)); }, 500); }
+
+async function openProject(id) {
+  const p = await DB.get('projects', id);
+  if (!p) { toast('找不到專案'); return; }
+  S.projectId = p.id; S.projectName = p.name; S.sql = p.sql; S.fileName = p.fileName || ''; S.encoding = p.encoding || 'auto';
+  S.notes = p.notes || {}; S.buf = null;
+  try { S.result = Core.parse(S.sql); } catch (e) { S.result = null; toast('解析失敗：' + e.message); }
+  S.tab = 'ov'; await DB.put('meta', { k: 'lastProject', v: p.id });
+}
+
+function doParse() {
+  if (!S.sql.trim()) { toast('請先輸入或上傳 SQL'); return false; }
+  try { S.result = Core.parse(S.sql); } catch (e) { console.error(e); toast('解析失敗：' + e.message); return false; }
+  if (!S.result.ctes.length) { toast('沒有解析到任何 CTE 或查詢'); }
+  S.tab = 'ov'; S.filter = '';
+  saveProject().catch(e => toast('儲存失敗：' + e.message));
+  return true;
+}
+
+/* ---------- 路由 ---------- */
+const PAGES = [
+  ['parse', '解析工作台', '✍️'], ['result', '結果檢視', '📋'], ['dict', '資料字典', '📖'],
+  ['projects', '歷史專案', '🗂️'], ['data', '資料管理', '💾'], ['help', '使用說明', '❓']
+];
+function go(p) { location.hash = '#/' + p; }
+function currentPage() { const m = /^#\/(\w+)/.exec(location.hash); return m && PAGES.some(x => x[0] === m[1]) ? m[1] : 'parse'; }
+
+function renderNav() {
+  $('#nav').innerHTML = PAGES.map(p => '<a data-go="' + p[0] + '" class="' + (S.page === p[0] ? 'on' : '') + '">' + p[2] + ' ' + p[1] + '</a>').join('') +
+    '<div class="hint">資料只存在本機瀏覽器（IndexedDB），不會上傳。請勿使用無痕模式，並定期到「資料管理」匯出備份。</div>';
+}
+function render() {
+  S.page = currentPage(); renderNav();
+  const m = $('#main');
+  const fn = { parse: pgParse, result: pgResult, dict: pgDict, projects: pgProjects, data: pgData, help: pgHelp }[S.page];
+  fn(m);
+  DB.put('meta', { k: 'lastPage', v: S.page }).catch(() => {});
+}
+
+/* ---------- 頁面：解析工作台 ---------- */
+function pgParse(m) {
+  const R = S.result;
+  const sum = R ? (() => {
+    const cols = R.ctes.reduce((a, c) => a + c.columns.length, 0), conds = R.ctes.reduce((a, c) => a + c.conds.length, 0);
+    const tb = {}; R.ctes.forEach(c => c.tables.forEach(t => { if (t.kind === 'TABLE') tb[t.full.toUpperCase()] = 1; }));
+    return '<div class="cards"><div class="stat"><b>' + R.cteCount + '</b><span>CTE 數</span></div><div class="stat"><b>' + fmtN(cols) + '</b><span>欄位總數</span></div><div class="stat"><b>' + Object.keys(tb).length + '</b><span>實體資料表</span></div><div class="stat"><b>' + fmtN(conds) + '</b><span>條件總數</span></div></div>' +
+      '<div class="muted" style="margin-bottom:8px">已解析：' + R.ctes.map(c => esc(c.name)).join('、') + '</div>' +
+      (R.warnings.length ? '<div class="warnbox"><b>解析提醒（' + R.warnings.length + '）</b><ul>' + R.warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul></div>' : '<div class="warnbox" style="background:#eef7ee;border-color:#b9dbb9">沒有解析提醒。</div>') +
+      '<div class="row"><button type="button" class="btn pri" data-act="goto-result">前往結果檢視</button><button type="button" class="btn gold" data-act="export-xlsx">直接匯出 Excel</button></div>';
+  })() : '<div class="empty">尚未解析。<br>貼上或上傳 SQL 後，按下「解析」。</div>';
+  m.innerHTML = '<h2>解析工作台</h2><div class="grid2"><div class="card">' +
+    '<div class="row"><button type="button" class="btn" data-act="pick-file">📂 上傳 SQL 檔</button><input type="file" id="fsql" accept=".sql,.txt,.prc,.pks,.pkb,.text" style="display:none">' +
+    '<label class="muted">編碼 <select id="enc"><option value="auto">自動偵測</option><option value="utf-8">UTF-8</option><option value="big5">Big5</option></select></label>' +
+    '<button type="button" class="btn" data-act="sample-sql">載入範例 SQL</button><button type="button" class="btn" data-act="clear-sql">清除</button></div>' +
+    '<div class="row"><label class="muted">專案名稱 <input type="text" id="pname" size="26" placeholder="未命名" value="' + esc(S.projectName) + '"></label><span class="muted" id="cnt"></span></div>' +
+    '<textarea class="sql" id="sql" spellcheck="false" placeholder="在此貼上 SQL（含 WITH ... AS (...) 多個 CTE），或把 .sql / .txt 檔拖曳進來">' + esc(S.sql) + '</textarea>' +
+    '<div class="row" style="margin-top:8px"><button type="button" class="btn pri" data-act="do-parse">🔍 解析</button><span class="muted">快捷鍵：Ctrl + Enter</span></div></div>' +
+    '<div class="card"><h3>解析摘要</h3>' + sum + '</div></div>';
+  $('#enc').value = S.encoding;
+  const ta = $('#sql');
+  const upd = () => { $('#cnt').textContent = ta.value.split('\n').length + ' 行 / ' + fmtN(ta.value.length) + ' 字元' + (S.fileName ? '　檔案：' + S.fileName : ''); };
+  upd();
+  ta.addEventListener('input', () => { S.sql = ta.value; upd(); });
+  ta.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); S.sql = ta.value; if (doParse()) go('result'); } });
+  ta.addEventListener('dragover', e => e.preventDefault());
+  ta.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) handleSqlFile(f); });
+  $('#fsql').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; handleSqlFile(f); });
+  $('#enc').addEventListener('change', e => {
+    S.encoding = e.target.value;
+    if (S.buf) { const d = decodeBuf(S.buf, S.encoding); S.sql = d.text; render(); toast('已改用 ' + d.enc.toUpperCase() + ' 重新讀取'); }
+  });
+  $('#pname').addEventListener('input', e => { S.projectName = e.target.value; });
+}
+
+/* ---------- 頁面：結果檢視 ---------- */
+const SRC_LBL = { manual: '手動', sql: 'SQL註解', dict: '字典', '': '無' };
+function noteCell(key, text, src) {
+  return '<td><input type="text" class="note" data-note="' + esc(key) + '" value="' + esc(text) + '" placeholder="（無備註，可直接輸入）"></td><td class="c"><span class="badge ' + (src || '') + '" data-badge>' + SRC_LBL[src || ''] + '</span></td>';
+}
+function rowAttr(arr) { return ' data-s="' + esc(arr.join(' ').toLowerCase()) + '"'; }
+
+function completion(c) {
+  let tot = 0, ok = 0;
+  c.columns.forEach(x => { tot++; if (x.remark) ok++; });
+  c.tables.forEach(x => { tot++; if (x.remark) ok++; });
+  c.conds.forEach(x => { tot++; if (x.remark) ok++; });
+  return { tot, ok };
+}
+
+function dagSvg(R) {
+  const nodes = [], idx = {};
+  const add = (id, label, type, tab) => { if (idx[id] === undefined) { idx[id] = nodes.length; nodes.push({ id, label, type, tab, layer: 0, deps: [] }); } return idx[id]; };
+  R.ctes.forEach((c, i) => add('C:' + c.name.toUpperCase(), c.kind === 'MAIN' ? '最終查詢 MAIN' : c.name, c.kind === 'MAIN' ? 'main' : 'cte', i));
+  R.ctes.forEach(c => {
+    const me = idx['C:' + c.name.toUpperCase()];
+    c.tables.forEach(t => {
+      if (t.kind === 'TABLE') { const ti = add('T:' + t.full.toUpperCase(), t.full, 'tbl', null); if (nodes[me].deps.indexOf(ti) < 0) nodes[me].deps.push(ti); }
+      else if (t.kind === 'CTE') { const ci = idx['C:' + t.name.toUpperCase()]; if (ci !== undefined && ci !== me && nodes[me].deps.indexOf(ci) < 0) nodes[me].deps.push(ci); }
+    });
+  });
+  const memo = {};
+  const lay = (i, stk) => {
+    if (nodes[i].type === 'tbl') return 0;
+    if (memo[i] !== undefined) return memo[i];
+    if (stk.indexOf(i) >= 0) return 0;
+    stk.push(i); let m = 0; nodes[i].deps.forEach(d => { m = Math.max(m, lay(d, stk)); }); stk.pop();
+    memo[i] = m + 1; return memo[i];
+  };
+  nodes.forEach((n, i) => { n.layer = lay(i, []); });
+  const mainN = nodes.find(n => n.type === 'main');
+  if (mainN) { const mx = Math.max.apply(null, nodes.filter(n => n.type !== 'main').map(n => n.layer).concat([0])); mainN.layer = Math.max(mainN.layer, mx + 1); }
+  const W = 210, H = 28, GX = 90, GY = 14;
+  const groups = {}; nodes.forEach(n => { (groups[n.layer] = groups[n.layer] || []).push(n); });
+  const maxL = Math.max.apply(null, nodes.map(n => n.layer));
+  let maxRows = 0;
+  Object.keys(groups).forEach(l => { if (groups[l].length > maxRows) maxRows = groups[l].length; });
+  Object.keys(groups).forEach(l => { if (+l === 0) groups[l].sort((a, b) => a.label.localeCompare(b.label)); groups[l].forEach((n, k) => { n.x = 10 + n.layer * (W + GX); n.y = 10 + k * (H + GY); }); });
+  const width = 20 + (maxL + 1) * (W + GX) - GX, height = 20 + maxRows * (H + GY);
+  const trunc = (s) => s.length > 26 ? s.slice(0, 25) + '…' : s;
+  let edges = '', ns = '';
+  nodes.forEach(n => n.deps.forEach(d => {
+    const a = nodes[d], x1 = a.x + W, y1 = a.y + H / 2, x2 = n.x, y2 = n.y + H / 2, mx = (x1 + x2) / 2;
+    edges += '<path d="M' + x1 + ',' + y1 + ' C' + mx + ',' + y1 + ' ' + mx + ',' + y2 + ' ' + x2 + ',' + y2 + '" fill="none" stroke="#b8a77a" stroke-width="1.2" opacity=".75"/>';
+  }));
+  const col = { tbl: ['#fbf3d9', '#c9a227', '#5a4500'], cte: ['#f6e9ea', '#9b2335', '#5a0f1b'], main: ['#7a1424', '#7a1424', '#ffffff'] };
+  nodes.forEach(n => {
+    const c = col[n.type];
+    ns += '<g class="n"' + (n.tab !== null ? ' data-tab="' + n.tab + '"' : '') + '><title>' + esc(n.label) + '</title><rect x="' + n.x + '" y="' + n.y + '" width="' + W + '" height="' + H + '" rx="6" fill="' + c[0] + '" stroke="' + c[1] + '"/><text x="' + (n.x + 8) + '" y="' + (n.y + 18) + '" fill="' + c[2] + '">' + esc(trunc(n.label)) + '</text></g>';
+  });
+  return '<div class="dag"><svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' + edges + ns + '</svg></div>' +
+    '<div class="legend muted"><span style="background:#fbf3d9;border:1px solid #c9a227"></span>實體資料表<span style="background:#f6e9ea;border:1px solid #9b2335"></span>CTE<span style="background:#7a1424"></span>最終查詢（點 CTE 可跳到明細）</div>';
+}
+
+function pgResult(m) {
+  if (!S.result || !S.result.ctes.length) {
+    m.innerHTML = '<h2>結果檢視</h2><div class="card empty">尚無解析結果。<br><br><button type="button" class="btn pri" data-go="parse">前往解析工作台</button></div>'; return;
+  }
+  const R = Core.resolve(S.result, S.dict, S.notes);
+  const tabs = '<div class="tab ' + (S.tab === 'ov' ? 'on' : '') + '" data-tab="ov">📊 總覽</div>' +
+    R.ctes.map((c, i) => '<div class="tab ' + (S.tab === i ? 'on' : '') + '" data-tab="' + i + '" title="' + esc(c.name) + '">' + esc(c.kind === 'MAIN' ? '最終查詢' : c.name) + '<small>' + c.columns.length + '</small></div>').join('');
+  const exportBar = '<div class="row"><button type="button" class="btn gold" data-act="export-xlsx">⬇ 匯出 Excel（每個 CTE 一個工作頁）</button><button type="button" class="btn" data-act="export-csv">匯出 CSV 扁平表</button>' +
+    '<label class="muted"><input type="checkbox" id="o-ov" ' + (S.opts.overview ? 'checked' : '') + '> 含總覽頁</label><label class="muted"><input type="checkbox" id="o-flat" ' + (S.opts.flat ? 'checked' : '') + '> 含扁平總表</label></div>';
+  let body = '';
+  if (S.tab === 'ov' || !R.ctes[S.tab]) {
+    S.tab = 'ov';
+    const cols = R.ctes.reduce((a, c) => a + c.columns.length, 0), conds = R.ctes.reduce((a, c) => a + c.conds.length, 0);
+    const tb = {}; R.ctes.forEach(c => c.tables.forEach(t => { if (t.kind === 'TABLE') (tb[t.full.toUpperCase()] = tb[t.full.toUpperCase()] || { n: t.full, by: [] }).by.push(c.name); }));
+    let tot = 0, ok = 0; R.ctes.forEach(c => { const x = completion(c); tot += x.tot; ok += x.ok; });
+    const pct = tot ? Math.round(ok * 100 / tot) : 0;
+    body = '<div class="cards"><div class="stat"><b>' + R.cteCount + '</b><span>CTE 數</span></div><div class="stat"><b>' + fmtN(cols) + '</b><span>欄位總數</span></div><div class="stat"><b>' + Object.keys(tb).length + '</b><span>實體資料表</span></div><div class="stat"><b>' + fmtN(conds) + '</b><span>條件總數</span></div><div class="stat"><b>' + pct + '%</b><span>備註完成率</span></div></div>' +
+      '<h3>CTE 一覽</h3><div class="tw free"><table class="t"><thead><tr><th class="c">#</th><th>CTE</th><th>備註</th><th class="c">欄位</th><th class="c">資料表</th><th class="c">條件</th><th class="c">備註完成</th><th>引用 CTE</th></tr></thead><tbody>' +
+      R.ctes.map((c, i) => { const x = completion(c); return '<tr><td class="c">' + (i + 1) + '</td><td><a class="lnk" style="cursor:pointer;color:var(--wine)" data-tab="' + i + '"><b>' + esc(c.kind === 'MAIN' ? '最終查詢 MAIN' : c.name) + '</b></a></td><td>' + esc(c.remark) + '</td><td class="num">' + c.columns.length + '</td><td class="num">' + c.tables.length + '</td><td class="num">' + c.conds.length + '</td><td class="num">' + (x.tot ? Math.round(x.ok * 100 / x.tot) + '%' : '-') + '</td><td>' + esc((c.refNames || []).join('、')) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<div class="sect-h"><h3>CTE 依賴關係圖</h3></div>' + dagSvg(R) +
+      '<div class="sect-h"><h3>使用的實體資料表（' + Object.keys(tb).length + '）</h3></div><div class="tw free"><table class="t"><thead><tr><th>DBNAME.TABLENAME</th><th>被哪些 CTE 使用</th></tr></thead><tbody>' +
+      (Object.keys(tb).sort().map(k => '<tr><td class="mono">' + esc(tb[k].n) + '</td><td>' + esc(tb[k].by.filter((v, i, a) => a.indexOf(v) === i).join('、')) + '</td></tr>').join('') || '<tr><td colspan="2" class="muted">無</td></tr>') + '</tbody></table></div>' +
+      (R.warnings.length ? '<div class="warnbox" style="margin-top:14px"><b>解析提醒（' + R.warnings.length + '）</b><ul>' + R.warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul></div>' : '');
+  } else {
+    const c = R.ctes[S.tab];
+    const sH = (title, n) => '<div class="sect-h"><h3>' + title + '（' + n + '）</h3></div>';
+    body = '<div class="card"><div class="row"><h3 style="margin:0">' + esc(c.kind === 'MAIN' ? '最終查詢 MAIN' : 'CTE：' + c.name) + '</h3>' + (c.refNames && c.refNames.length ? '<span class="muted">引用：' + esc(c.refNames.join('、')) + '</span>' : '') + '</div>' +
+      '<div class="row"><label style="flex:1;display:flex;gap:8px;align-items:center"><span class="muted" style="white-space:nowrap">CTE 備註</span><input type="text" class="note" style="background:#fff;border-color:var(--line)" data-note="' + esc(c.key) + '" value="' + esc(c.remark) + '" placeholder="（無備註，可直接輸入）"></label></div>' +
+      (c.warnings.length ? '<ul class="warnbox">' + c.warnings.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>' : '') + '</div>' +
+      '<div class="row"><input type="text" id="flt" size="30" placeholder="🔎 搜尋本頁（名稱／備註／條件）" value="' + esc(S.filter) + '"></div>' +
+      sH('一、欄位', c.columns.length) +
+      '<div class="tw free"><table class="t"><thead><tr><th class="c">#</th><th>欄位名稱</th><th>欄位備註</th><th class="c">來源</th><th>欄位運算式</th></tr></thead><tbody>' +
+      (c.columns.map((x, k) => '<tr' + rowAttr([x.name, x.remark, x.expr]) + '><td class="c">' + (k + 1) + '</td><td class="mono"><b>' + esc(x.name) + '</b></td>' + noteCell(x.key, x.remark, x.src) + '<td class="mono">' + esc(x.expr) + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">（無欄位）</td></tr>') + '</tbody></table></div>' +
+      sH('二、使用資料表', c.tables.length) +
+      '<div class="tw free"><table class="t"><thead><tr><th class="c">#</th><th>使用實體資料表（DBNAME.TABLENAME）</th><th>資料表備註</th><th class="c">來源</th><th>別名</th><th>類型</th><th>所在層級</th></tr></thead><tbody>' +
+      (c.tables.map((x, k) => '<tr' + rowAttr([x.full, x.remark, x.alias]) + '><td class="c">' + (k + 1) + '</td><td class="mono"><b>' + esc(x.full) + '</b></td>' + noteCell(x.key, x.remark, x.src) + '<td class="mono">' + esc(x.alias) + '</td><td>' + (x.kind === 'CTE' ? '<span class="badge sql">引用CTE</span>' : x.kind === 'FUNC' ? '<span class="badge">表函式</span>' : '實體表') + '</td><td class="muted">' + esc(x.scope) + '</td></tr>').join('') || '<tr><td colspan="7" class="muted">（無）</td></tr>') + '</tbody></table></div>' +
+      sH('三、WHERE 條件', c.conds.length) +
+      '<div class="tw free"><table class="t"><thead><tr><th class="c">#</th><th>WHERE 條件</th><th>WHERE 條件備註</th><th class="c">來源</th><th>類型</th><th>連接</th><th>所在層級</th></tr></thead><tbody>' +
+      (c.conds.map((x, k) => '<tr' + rowAttr([x.text, x.remark]) + '><td class="c">' + (k + 1) + '</td><td class="mono">' + esc(x.text) + '</td>' + noteCell(x.key, x.remark, x.src) + '<td>' + esc(x.type) + '</td><td class="c">' + esc(x.conn) + '</td><td class="muted">' + esc(x.scope) + '</td></tr>').join('') || '<tr><td colspan="7" class="muted">（無條件）</td></tr>') + '</tbody></table></div>';
+  }
+  m.innerHTML = '<h2>結果檢視　<span class="muted" style="font-weight:400">' + esc(S.projectName || '') + '</span></h2>' + exportBar + '<div class="tabs">' + tabs + '</div>' + body;
+  const f = $('#flt');
+  if (f) { const apply = () => { S.filter = f.value; const q = f.value.trim().toLowerCase(); m.querySelectorAll('tr[data-s]').forEach(tr => { tr.style.display = !q || tr.dataset.s.indexOf(q) >= 0 ? '' : 'none'; }); }; f.addEventListener('input', apply); apply(); }
+  const ov = $('#o-ov'), fl = $('#o-flat');
+  ov.addEventListener('change', () => { S.opts.overview = ov.checked; DB.put('meta', { k: 'opts', v: S.opts }).catch(() => {}); });
+  fl.addEventListener('change', () => { S.opts.flat = fl.checked; DB.put('meta', { k: 'opts', v: S.opts }).catch(() => {}); });
+}
+
+function buildExport() {
+  const R = Core.resolve(S.result, S.dict, S.notes);
+  return R;
+}
+function exportXlsx() {
+  if (!S.result || !S.result.ctes.length) { toast('尚無解析結果可匯出'); return; }
+  try {
+    const R = buildExport();
+    const sheets = Core.toSheets(R, S.opts, (S.projectName || 'SQL') + '：CTE 解析說明');
+    const bytes = Core.buildXlsx(sheets);
+    const name = 'CTE解析_' + safeName(S.projectName || 'SQL') + '_' + ymd() + '.xlsx';
+    download(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name);
+    toast('已匯出 ' + name + '（' + sheets.length + ' 個工作頁）');
+  } catch (e) { console.error(e); toast('匯出失敗：' + e.message); }
+}
+function exportCsv() {
+  if (!S.result) { toast('尚無解析結果可匯出'); return; }
+  const R = buildExport();
+  download(new Blob([Core.toCSV(R)], { type: 'text/csv;charset=utf-8' }), 'CTE解析_' + safeName(S.projectName || 'SQL') + '_' + ymd() + '.csv');
+}
+
+/* ---------- 頁面：資料字典 ---------- */
+async function loadDict() {
+  S.dictRecs = await DB.all('dict');
+  S.dict = Core.buildDictIndex(S.dictRecs);
+}
+function pgDict(m) {
+  const q = S.dictFilter.trim().toLowerCase();
+  const recs = S.dictRecs.filter(r => !q || (r.owner + '.' + r.table + '.' + r.column + ' ' + r.comment).toLowerCase().indexOf(q) >= 0);
+  const nT = S.dictRecs.filter(r => r.kind === 'T').length, nC = S.dictRecs.length - nT;
+  m.innerHTML = '<h2>資料字典</h2><div class="card"><p class="muted" style="margin-top:0">匯入資料表／欄位註解後，解析時若 SQL 內沒有註解，會自動用字典補上備註（優先順序：手動修改 ＞ SQL 註解 ＞ 字典）。<br>格式（Tab 或逗號分隔，可直接從 Excel 複製貼上）：<code class="k">OWNER, TABLE_NAME, COLUMN_NAME, COMMENTS</code>（欄位註解，4 欄）、<code class="k">OWNER, TABLE_NAME, COMMENTS</code>（表註解，3 欄）、<code class="k">TABLE_NAME, COMMENTS</code>（2 欄，不分 OWNER）。來源可用 Oracle 的 ALL_COL_COMMENTS／ALL_TAB_COMMENTS 查詢結果。</p>' +
+    '<textarea class="dict" id="dtxt" spellcheck="false" placeholder="在此貼上字典內容"></textarea>' +
+    '<div class="row" style="margin-top:8px"><button type="button" class="btn pri" data-act="dict-import">匯入貼上內容</button><button type="button" class="btn" data-act="dict-pick">匯入 CSV / TXT 檔</button><input type="file" id="fdict" accept=".csv,.txt,.tsv" style="display:none"><button type="button" class="btn" data-act="dict-sample">載入範例字典</button><button type="button" class="btn danger" data-act="dict-clear">清空字典</button></div></div>' +
+    '<div class="card"><div class="row"><h3 style="margin:0">字典內容</h3><span class="muted">表註解 ' + fmtN(nT) + ' 筆、欄位註解 ' + fmtN(nC) + ' 筆</span><input type="text" id="dq" size="26" placeholder="🔎 搜尋" value="' + esc(S.dictFilter) + '"></div>' +
+    '<div class="tw"><table class="t"><thead><tr><th>類型</th><th>OWNER</th><th>TABLE</th><th>COLUMN</th><th>註解</th></tr></thead><tbody>' +
+    (recs.slice(0, 500).map(r => '<tr><td>' + (r.kind === 'T' ? '表' : '欄位') + '</td><td class="mono">' + esc(r.owner) + '</td><td class="mono">' + esc(r.table) + '</td><td class="mono">' + esc(r.column) + '</td><td>' + esc(r.comment) + '</td></tr>').join('') || '<tr><td colspan="5" class="empty">（字典是空的）</td></tr>') +
+    '</tbody></table></div>' + (recs.length > 500 ? '<div class="muted">僅顯示前 500 筆（共 ' + fmtN(recs.length) + ' 筆符合）</div>' : '') + '</div>';
+  $('#fdict').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const buf = await readFileBuf(f); const d = decodeBuf(buf, 'auto');
+    await importDict(d.text);
+  });
+  $('#dq').addEventListener('input', e => { S.dictFilter = e.target.value; const pos = e.target.selectionStart; pgDict(m); const n = $('#dq'); n.focus(); n.setSelectionRange(pos, pos); });
+}
+async function importDict(text) {
+  const recs = Core.parseDict(text);
+  if (!recs.length) { toast('沒有可匯入的內容，請檢查格式'); return; }
+  await DB.putMany('dict', recs); await loadDict();
+  toast('已匯入 ' + fmtN(recs.length) + ' 筆字典'); render();
+}
+
+/* ---------- 頁面：歷史專案 ---------- */
+async function pgProjects(m) {
+  const list = (await DB.all('projects')).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  m.innerHTML = '<h2>歷史專案</h2><div class="card"><div class="tw free"><table class="t"><thead><tr><th>專案名稱</th><th>來源檔案</th><th class="c">SQL 行數</th><th class="c">手動備註</th><th>最後更新</th><th class="c">操作</th></tr></thead><tbody>' +
+    (list.map(p => '<tr><td><b>' + esc(p.name) + '</b>' + (p.id === S.projectId ? ' <span class="badge manual">目前</span>' : '') + '</td><td>' + esc(p.fileName) + '</td><td class="num">' + fmtN(String(p.sql || '').split('\n').length) + '</td><td class="num">' + Object.keys(p.notes || {}).length + '</td><td>' + esc(String(p.updatedAt || '').replace('T', ' ').slice(0, 16)) + '</td><td class="c" style="white-space:nowrap"><button type="button" class="btn sm pri" data-act="proj-open" data-id="' + p.id + '">開啟</button> <button type="button" class="btn sm" data-act="proj-rename" data-id="' + p.id + '">改名</button> <button type="button" class="btn sm danger" data-act="proj-del" data-id="' + p.id + '">刪除</button></td></tr>').join('') || '<tr><td colspan="6" class="empty">尚無專案。解析 SQL 後會自動儲存；也可到「資料管理」載入範例資料。</td></tr>') +
+    '</tbody></table></div></div>';
+}
+
+/* ---------- 頁面：資料管理 ---------- */
+async function pgData(m) {
+  const projects = await DB.all('projects');
+  let est = '';
+  try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); est = '　瀏覽器儲存空間已使用約 ' + (e.usage / 1024 / 1024).toFixed(2) + ' MB'; } } catch (_) {}
+  m.innerHTML = '<h2>資料管理</h2><div class="card"><div class="cards"><div class="stat"><b>' + projects.length + '</b><span>專案數</span></div><div class="stat"><b>' + fmtN(S.dictRecs.length) + '</b><span>字典筆數</span></div></div><div class="muted">資料庫：' + esc(APP.dbName) + est + '</div></div>' +
+    '<div class="card"><h3>備份與還原（JSON）</h3><div class="row"><button type="button" class="btn pri" data-act="bk-export">⬇ 匯出 JSON 備份</button><button type="button" class="btn" data-act="bk-merge">合併匯入</button><button type="button" class="btn" data-act="bk-restore">還原（取代全部）</button><input type="file" id="fbk" accept=".json" style="display:none"></div><p class="muted">合併匯入：專案以新增方式加入，字典同鍵值覆蓋。還原：先清空再匯入。</p></div>' +
+    '<div class="card"><h3>範例與清除</h3><div class="row"><button type="button" class="btn gold" data-act="load-sample">載入範例資料</button><button type="button" class="btn danger" data-act="clear-all">清除全部資料</button></div><p class="muted">範例資料會新增一個示範專案與一份示範字典。</p></div>';
+}
+let bkMode = 'merge';
+async function importBackup(file) {
+  try {
+    const obj = JSON.parse(await file.text());
+    if (!obj || obj.db !== APP.dbName) { toast('這不是本工具的備份檔（db 欄位不一致）'); return; }
+    if (bkMode === 'restore') { await DB.clear('projects'); await DB.clear('dict'); }
+    const ps = (obj.projects || []).map(p => { const q = Object.assign({}, p); if (bkMode === 'merge') delete q.id; return q; });
+    if (ps.length) await DB.putMany('projects', ps);
+    if ((obj.dict || []).length) await DB.putMany('dict', obj.dict);
+    await loadDict();
+    if (bkMode === 'restore') { S.projectId = null; S.result = null; }
+    toast('匯入完成：專案 ' + ps.length + '、字典 ' + (obj.dict || []).length); render();
+  } catch (e) { toast('匯入失敗：' + e.message); }
+}
+
+/* ---------- 頁面：使用說明 ---------- */
+function pgHelp(m) {
+  m.innerHTML = '<h2>使用說明</h2><div class="card help">' +
+    '<h3>快速開始</h3><ol><li>到「解析工作台」貼上 SQL，或上傳／拖曳 .sql、.txt 檔（UTF-8 與 Big5 皆可，預設自動偵測）。</li><li>按「解析」（Ctrl + Enter）。</li><li>在「結果檢視」切換各 CTE 頁籤，核對欄位、使用資料表與 WHERE 條件；備註欄可直接修改。</li><li>按「匯出 Excel」：每個 CTE 一個工作頁，另有「總覽」與「扁平總表」。</li></ol>' +
+    '<h3>解析出的內容</h3><ul><li><b>CTE 名稱</b>：<code>WITH a AS (...), b AS (...)</code> 的每一個 CTE，加上最後的主查詢（命名為「最終查詢 MAIN」）。</li><li><b>欄位名稱／備註</b>：取 SELECT 清單的別名；<code>SELECT *</code> 若來源是 CTE 會自動展開，來源是實體表則提醒補充。</li><li><b>使用實體資料表</b>：FROM／JOIN／逗號連接中的 <code>DBNAME.TABLENAME</code>，含子查詢內的表；引用其他 CTE 的會標示為「引用CTE」。</li><li><b>WHERE 條件</b>：依最上層 AND（含 OR 時改依 OR）逐條拆開；另列出 JOIN ON 與 HAVING 條件。<code>BETWEEN ... AND</code>、<code>CASE ... END</code> 內的 AND 不會被誤拆。</li></ul>' +
+    '<h3>備註怎麼來？（優先順序）</h3><ol><li><b>手動修改</b>：在結果頁直接輸入，自動儲存。</li><li><b>SQL 註解</b>：該項目同一行的 <code>-- 註解</code>、<code>/* 註解 */</code>，或正上方連續的獨立註解行。</li><li><b>資料字典</b>：到「資料字典」匯入表／欄位註解，沒有 SQL 註解時自動補上。</li></ol>' +
+    '<pre>-- 取得本期有效客戶            ← CTE 備註（寫在 CTE 名稱上方）\nCUST_BASE AS (\n  SELECT A.CUST_ID,   -- 客戶統編   ← 欄位備註（行尾）\n  FROM DWDB.CM_CUST_MST A  -- 客戶主檔   ← 資料表備註\n  WHERE A.CUST_TYPE = \'C\'  -- 企業戶    ← 條件備註\n)</pre>' +
+    '<h3>限制與注意</h3><ul><li>以語法掃描方式解析，未連線資料庫，也不執行 SQL；動態 SQL、<code>CONNECT BY</code> 的階層細節不保證完整。</li><li>一個檔案含多個語句時，只解析第一個分號之前的語句。</li><li><code>UNION</code> 的欄位名稱取第一個分支；資料表與條件會合併所有分支，並在「所在層級」標示。</li><li>匯出的 .xlsx 為標準格式，工作頁名稱超過 31 字元或含 <code>[ ] : * ? / \\</code> 時會自動修正。</li></ul>' +
+    '<h3>資料保存</h3><ul><li>專案、備註、字典都存在這台電腦的瀏覽器（IndexedDB），不會連網上傳。</li><li>請勿使用無痕模式，清除瀏覽器資料前請先到「資料管理」匯出 JSON 備份。</li></ul></div>';
+}
+
+/* ---------- 事件委派 ---------- */
+document.addEventListener('click', async e => {
+  const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); return; }
+  const tb = e.target.closest('[data-tab]');
+  if (tb && S.page === 'result') { S.tab = tb.dataset.tab === 'ov' ? 'ov' : Number(tb.dataset.tab); S.filter = ''; render(); window.scrollTo(0, 0); $('#main').scrollTop = 0; return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  try {
+    if (act === 'pick-file') $('#fsql').click();
+    else if (act === 'sample-sql') { S.sql = SAMPLE_SQL; S.fileName = '範例.sql'; S.projectName = '範例：國內企金暴險彙總'; S.projectId = null; S.notes = {}; S.result = null; S.buf = null; render(); toast('已載入範例 SQL，請按「解析」'); }
+    else if (act === 'clear-sql') { S.sql = ''; S.fileName = ''; S.projectName = ''; S.projectId = null; S.notes = {}; S.result = null; S.buf = null; render(); }
+    else if (act === 'do-parse') { const ta = $('#sql'); if (ta) S.sql = ta.value; if (doParse()) go('result'); else render(); }
+    else if (act === 'goto-result') go('result');
+    else if (act === 'export-xlsx') exportXlsx();
+    else if (act === 'export-csv') exportCsv();
+    else if (act === 'dict-pick') $('#fdict').click();
+    else if (act === 'dict-import') await importDict($('#dtxt').value);
+    else if (act === 'dict-sample') await importDict(SAMPLE_DICT);
+    else if (act === 'dict-clear') { if (await confirmBox('確定清空整份資料字典？')) { await DB.clear('dict'); await loadDict(); toast('字典已清空'); render(); } }
+    else if (act === 'proj-open') { await openProject(Number(b.dataset.id)); go(S.result ? 'result' : 'parse'); }
+    else if (act === 'proj-rename') { const id = Number(b.dataset.id); const p = await DB.get('projects', id); const v = await promptBox('專案名稱', p.name); if (v) { p.name = v; await DB.put('projects', p); if (S.projectId === id) S.projectName = v; render(); } }
+    else if (act === 'proj-del') { const id = Number(b.dataset.id); if (await confirmBox('確定刪除這個專案？')) { await DB.del('projects', id); if (S.projectId === id) { S.projectId = null; await DB.del('meta', 'lastProject'); } toast('已刪除'); render(); } }
+    else if (act === 'bk-export') {
+      const obj = { db: APP.dbName, version: APP.dbVersion, exportedAt: new Date().toISOString(), projects: await DB.all('projects'), dict: await DB.all('dict') };
+      download(new Blob([JSON.stringify(obj)], { type: 'application/json' }), 'cte-parser-backup-' + ymd() + '.json'); toast('已匯出備份');
+    }
+    else if (act === 'bk-merge') { bkMode = 'merge'; $('#fbk').click(); }
+    else if (act === 'bk-restore') { if (await confirmBox('還原會先清空目前所有專案與字典，確定繼續？', '還原')) { bkMode = 'restore'; $('#fbk').click(); } }
+    else if (act === 'clear-all') { if (await confirmBox('將刪除所有專案與字典，且無法復原。確定？', '全部清除')) { await DB.clear('projects'); await DB.clear('dict'); await DB.clear('meta'); await loadDict(); S.projectId = null; S.result = null; S.sql = ''; S.notes = {}; S.projectName = ''; S.fileName = ''; toast('已清除全部資料'); render(); } }
+    else if (act === 'load-sample') {
+      const notes = {};
+      const r = Core.parse(SAMPLE_SQL);
+      const c0 = r.ctes[0]; if (c0) notes[c0.key] = '（範例）本期有效企業客戶母體';
+      await DB.put('projects', { name: '範例：國內企金暴險彙總', sql: SAMPLE_SQL, fileName: '範例.sql', encoding: 'auto', notes, updatedAt: new Date().toISOString() });
+      await DB.putMany('dict', Core.parseDict(SAMPLE_DICT)); await loadDict();
+      toast('已載入範例專案與範例字典'); render();
+    }
+  } catch (err) { console.error(err); toast('操作失敗：' + err.message); }
+});
+document.addEventListener('change', e => { const f = e.target; if (f && f.id === 'fbk') { const file = f.files[0]; f.value = ''; if (file) importBackup(file); } });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t && t.dataset && t.dataset.note !== undefined) {
+    const v = t.value.trim();
+    if (v) S.notes[t.dataset.note] = v; else delete S.notes[t.dataset.note];
+    const bd = t.closest('tr') ? t.closest('tr').querySelector('[data-badge]') : null;
+    if (bd) { bd.className = 'badge ' + (v ? 'manual' : ''); bd.textContent = v ? '手動' : '無'; }
+    saveSoon();
+  }
+});
+window.addEventListener('hashchange', render);
+
+/* ---------- 啟動 ---------- */
+(async function init() {
+  try {
+    await DB.open();
+  } catch (e) {
+    $('#main').innerHTML = '<div class="fatal"><h2>無法開啟本機資料庫</h2><p>' + esc(e.message) + '</p><p>可能原因：使用無痕／私密模式、瀏覽器停用網站資料、或儲存空間不足。請改用一般視窗開啟本檔案。</p></div>';
+    $('#nav').innerHTML = ''; return;
+  }
+  try {
+    await loadDict();
+    const o = await DB.get('meta', 'opts'); if (o && o.v) S.opts = Object.assign(S.opts, o.v);
+    const lp = await DB.get('meta', 'lastProject');
+    if (lp && lp.v) { try { await openProject(lp.v); } catch (_) {} }
+    if (!location.hash) { const pg = await DB.get('meta', 'lastPage'); if (pg && PAGES.some(x => x[0] === pg.v)) location.hash = '#/' + pg.v; }
+  } catch (e) { console.error(e); }
+  render();
+})();
+})();
+
+</script>
+</body>
+</html>
